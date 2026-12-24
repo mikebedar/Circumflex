@@ -1,0 +1,193 @@
+import Circumflex
+import SwiftUI
+import Testing
+import UIKit
+
+/// The README's first example, as it stands there.
+private struct Article: View {
+    let story: AttributedString
+    let amphora: UIImage
+    @State private var place = CGPoint(x: 300, y: 260)
+
+    var body: some View {
+        TextFlow(story, wrapping: .optimal) {
+            ZStack {
+                TextFlowFrame(columns: 2, gutter: 20)
+                Image(uiImage: amphora)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 180)
+                    .textRunaround(outlineOf: amphora, outset: 14)
+                    .position(place)
+                    .gesture(DragGesture().onChanged { place = $0.location })
+            }
+        }
+    }
+}
+
+/// The one with a quote.
+private struct Essay: View {
+    let story: AttributedString
+    let quote: AttributedString
+
+    var body: some View {
+        TextFlow(story, wrapping: .optimal) {
+            ZStack {
+                TextFlowFrame(columns: 2, gutter: 28)
+                Text(quote)
+                    .font(.title.italic())
+                    .multilineTextAlignment(.center)
+                    .frame(width: 280)
+                    .textRunaround(.lines, outset: 16)
+            }
+        }
+    }
+}
+
+/// The same with other quotes: one with balanced lines, and one to type in.
+private struct OtherEssay: View {
+    let story: AttributedString
+    @State var quote: String
+    let isBalanced: Bool
+
+    var body: some View {
+        TextFlow(story, wrapping: .optimal) {
+            ZStack {
+                TextFlowFrame(columns: 2, gutter: 28)
+                Group {
+                    if isBalanced {
+                        TextFlow(ReadmeTests.red(quote), wrapping: .balanced) { TextFlowFrame() }
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        TextField("Quote", text: $quote, axis: .vertical)
+                            .background(alignment: .center) { Text(quote.isEmpty ? "Quote" : quote).hidden() }
+                            .foregroundStyle(.red)
+                    }
+                }
+                .font(.title.italic())
+                .multilineTextAlignment(.center)
+                .frame(width: 280)
+                .textRunaround(.lines, outset: 16)
+            }
+        }
+    }
+}
+
+/// The page that people can edit.
+private struct Editor: View {
+    @State private var page: PageLayout
+
+    init(guitar: UIImage, headline: AttributedString, article: AttributedString) {
+        var page = PageLayout(size: CGSize(width: 612, height: 792), items: [
+            .text("headline", frame: CGRect(x: 36, y: 36, width: 540, height: 80)),
+            .text("left", frame: CGRect(x: 36, y: 130, width: 340, height: 626), columns: 2),
+            .text("right", frame: CGRect(x: 396, y: 330, width: 180, height: 426)),
+            .picture("guitar", Picture(guitar, clippingPath: .alphaChannel()),
+                     frame: CGRect(x: 200, y: 260, width: 260, height: 260)),
+        ])
+        page.stories = [
+            Story("title", text: headline, frames: ["headline"], wrapping: .balanced),
+            Story("body", text: article, frames: ["left", "right"], wrapping: .optimal),
+        ]
+        _page = State(initialValue: page)
+    }
+
+    var body: some View {
+        LayoutCanvas(page: $page, tool: .items)
+            .guides([.frames, .links])
+            .background(.white)
+    }
+}
+
+/// Only what an app can reach is used here, so nothing in this file has `@testable`.
+@Suite("The README's examples") @MainActor
+struct ReadmeTests {
+    private static let words = AttributedString((1...600).map { "word\($0)" }.joined(separator: " "))
+    private static let pear = Artwork(.pear, size: CGSize(width: 240, height: 320), ink: .red).image
+
+    @Test("Text runs around the picture in an article")
+    func article() async throws {
+        let stage = Stage(size: CGSize(width: 700, height: 560)) {
+            Article(story: Self.words, amphora: Self.pear).background(.white)
+        }
+        await stage.update()
+        let photograph = stage.photograph()
+        Render.save(photograph.image, as: "readme article")
+        let beside = (0..<560).filter { !photograph.red[$0].isEmpty && !photograph.ink[$0].isEmpty }
+        #expect(photograph.red.count { !$0.isEmpty } > 200 && beside.count > 100)
+        for y in beside {
+            let picture = (photograph.red[y].map(\.lowerBound).min() ?? 0)..<(photograph.red[y].map(\.upperBound).max() ?? 0)
+            #expect(!photograph.ink[y].contains { $0.overlaps(picture) }, "\(y) points down")
+        }
+    }
+
+    fileprivate static func red(_ words: String) -> AttributedString {
+        AttributedString(words, attributes: AttributeContainer([.foregroundColor: UIColor.red]))
+    }
+
+    enum Quote: CaseIterable { case text, balanced, typed }
+
+    @Test("Text comes up to every line of a quote", arguments: Quote.allCases)
+    func essay(_ kind: Quote) async throws {
+        let quote = "Time\nis but\nthe stream that I go\na-fishing in."
+        let stage = Stage(size: CGSize(width: 700, height: 560)) {
+            Group {
+                switch kind {
+                case .text: Essay(story: Self.words, quote: Self.red(quote))
+                case .balanced: OtherEssay(story: Self.words, quote: quote, isBalanced: true)
+                case .typed: OtherEssay(story: Self.words, quote: quote, isBalanced: false)
+                }
+            }
+            .background(.white)
+        }
+        await stage.update()
+        let photograph = stage.photograph(), lines = photograph.lines(of: \.red)
+        let box = lines.reduce(CGRect.null) { $0.union($1) }
+        Render.save(photograph.image, as: "readme essay \(kind)")
+        #expect(lines.count > 2)
+        #expect(photograph.inkedPixels(in: box) > 100, "Nothing comes into the box the quote is in, beside its shorter lines")
+        for line in lines {
+            // Letters can lean out of the room they have, on either side.
+            #expect(photograph.inkedPixels(in: line.insetBy(dx: -10, dy: 0)) == 0, "There's text too near the line at \(line)")
+        }
+    }
+
+    @Test("A page is on a canvas in SwiftUI and in UIKit, and can be changed from code")
+    func canvas() async throws {
+        let stage = Stage(size: CGSize(width: 612, height: 792)) {
+            Editor(guitar: Self.pear, headline: "Pictures came later", article: Self.words)
+        }
+        await stage.update()
+        Render.save(stage.photograph().image, as: "readme editor")
+        let shown = try #require(stage.find(LayoutCanvasView.self))
+        #expect(shown.guides == [.frames, .links] && shown.flow[story: "body"]?.lines.isEmpty == false)
+
+        final class Document { var page = PageLayout(size: .zero, items: []) }
+        let document = Document(), canvas = LayoutCanvasView(page: shown.page)
+        canvas.guides = [.frames, .links]
+        canvas.onPageChange = { document.page = $0 }
+        canvas.frame = CGRect(x: 0, y: 0, width: 612, height: 792)
+
+        var page = shown.page
+        page["left"]?.textFrame?.columns = 3
+        page["guitar"]?.runaround = Runaround(.clippingPath, outset: 16, side: .largest)
+        page[story: "body"]?.wrapping = TextWrapping(.optimal, hyphenates: true, hangsPunctuation: true)
+        let quote = Self.red("Time is but the stream I go a-fishing in")
+        page.items.append(.text("quote", frame: CGRect(x: 106, y: 560, width: 200, height: 120),
+                                runaround: Runaround(.lines, outset: 12)))
+        page.stories.append(Story("quote", text: quote, frames: ["quote"], wrapping: .balanced))
+        canvas.page = page
+        canvas.layoutIfNeeded()
+        #expect(canvas.flow[frame: "left"]?.columns.count == 3)
+        let around = try #require(canvas.flow[frame: "left"]).lines.map { $0.rect.offsetBy(dx: 36, dy: 130) }
+        let lines = try #require(canvas.flow[frame: "quote"]).lines.map { $0.rect.offsetBy(dx: 106, dy: 560) }
+        #expect(!lines.isEmpty && around.contains { $0.intersects(CGRect(x: 106, y: 560, width: 200, height: 120)) })
+        #expect(!around.contains { text in lines.contains { $0.insetBy(dx: -11, dy: 0).intersects(text) } })
+
+        page["right"] = nil
+        page["left"]?.frame.size.height = 200
+        let flow = PageComposer().compose(page), rest = try #require(flow[story: "body"]?.oversetText)
+        #expect(flow[story: "body"]?.isOverset == true)
+        #expect((flow[frame: "left"]?.text ?? "") + rest.string == String(Self.words.characters))
+    }
+}

@@ -1,0 +1,354 @@
+<p align="center">
+  <img src="Docs/Images/icon.png" width="128" alt="">
+</p>
+
+<h1 align="center">Circumflex</h1>
+
+<p align="center">
+  <b>Page layout for iOS.</b><br>
+  Text that runs around pictures, through columns, and from one frame into the next.
+</p>
+
+<p align="center">
+  <img src="Docs/Images/still-water.webp" width="100%" alt="Two columns of text about a pond, with a red and white carp swimming up between them. The lines on both sides follow its shape.">
+</p>
+
+<p align="center"><sub>A page from the demo. There the carp swims, and the lines around it are set again as it goes.</sub></p>
+
+In print you can put a picture in the middle of the text, cut it out along its outline, and the words run around it. On a
+phone, text still comes in rectangles.
+
+Circumflex brings page layout to iOS, the way QuarkXPress did it: clipping paths of any shape, runaround, columns, linked frames,
+and lines that are broken with the whole paragraph in view. It's a Swift package for SwiftUI and UIKit, built on TextKit 2.
+
+The name is Latin for *bent around*, which is what the lines do.
+
+## Gallery
+
+Every page here is set by the package, in one go, from a description that you can read. Click one to see it large, with how
+it's made and its source.
+
+<p align="center">
+  <a href="Docs/Gallery.md#the-whale"><img src="Docs/Images/whale.webp" width="49%" alt="The first pages of Moby-Dick, set in the shape of a white whale in a dark sea"></a>
+  <a href="Docs/Gallery.md#we-choose-to-go-to-the-moon"><img src="Docs/Images/moon.webp" width="49%" alt="Kennedy’s speech about the Moon, set on the dark part of a crescent Moon"></a>
+</p>
+<p align="center">
+  <a href="Docs/Gallery.md#the-twenty-seventh-letter"><img src="Docs/Images/ampersand.webp" width="32.4%" alt="An essay in two columns around a large red ampersand"></a>
+  <a href="Docs/Gallery.md#what-the-wood-remembers"><img src="Docs/Images/violin.webp" width="32.4%" alt="Two columns of text with a violin between them, each following its own side of it"></a>
+  <a href="Docs/Gallery.md#arch"><img src="Docs/Images/arch.webp" width="32.4%" alt="A magazine page with a red high-heeled shoe, and a sentence in the air under its arch"></a>
+</p>
+<p align="center">
+  <a href="Docs/Gallery.md#down-the-rabbit-hole"><img src="Docs/Images/alice.webp" width="65.9%" alt="Two pages of Alice in Wonderland, with a watch on a chain and the Mouse’s tale in the shape of a tail"></a>
+  <a href="Docs/Gallery.md#the-paris-courant"><img src="Docs/Images/courant.webp" width="32.3%" alt="The front page of a newspaper from 1783, with a balloon rising between its columns"></a>
+</p>
+
+They're all in the [demo app](#the-demo), where you can take hold of anything on them and watch the text follow.
+
+## What it does
+
+- **Text runs around anything.** A picture's clipping path can be any path at all: concave, hollow, in several pieces or
+  crossing itself. Trace it from the picture, draw it in code, or draw it with a finger. Text follows it at the distance you
+  set, on both sides, on one, or only inside it.
+- **Other text, too.** Put a quote in the middle of a story, and the story comes up to every one of its lines.
+- **Lines break well.** Balanced lines for headlines, lines chosen for the paragraph as a whole for body text, or plain
+  filling. Each paragraph can have its own way. Hyphenation and hanging punctuation are options.
+- **Columns.** A text frame has as many as you need, with the gutter and margins you choose. Hebrew and Arabic fill them from
+  the right.
+- **Linked frames.** Text that doesn't fit in one frame carries on in the next. Make a frame smaller and the text moves along
+  the chain.
+- **Everything stays live.** Drag, resize or turn a picture or a frame and the text is set again as you go. Only what the
+  change affects is set, so it keeps up with a finger.
+
+## Installation
+
+In Xcode, choose File › Add Package Dependencies… and enter `https://github.com/mikebedar/Circumflex`. Or add it to a package:
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/mikebedar/Circumflex", from: "1.0.0"),
+],
+targets: [
+    .target(name: "MyApp", dependencies: ["Circumflex"]),
+]
+```
+
+It needs iOS 18 or later and has no dependencies of its own. It's built with Xcode 27. The newest thing it uses came with the
+iOS 26 SDK, so Xcode 26 ought to do as well.
+
+## SwiftUI
+
+Lay out your views as you always do, and put a `TextFlowFrame` wherever there should be text. The text fills the first,
+carries on in the next, and runs around every view with a `textRunaround`.
+
+```swift
+import Circumflex
+import SwiftUI
+
+struct Article: View {
+    let story: AttributedString
+    let amphora: UIImage
+    @State private var place = CGPoint(x: 300, y: 260)
+
+    var body: some View {
+        TextFlow(story, wrapping: .optimal) {
+            ZStack {
+                TextFlowFrame(columns: 2, gutter: 20)
+                Image(uiImage: amphora)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 180)
+                    .textRunaround(outlineOf: amphora, outset: 14)
+                    .position(place)
+                    .gesture(DragGesture().onChanged { place = $0.location })
+            }
+        }
+    }
+}
+```
+
+`textRunaround(Circle())` follows a shape instead, and `textRunaround()` the view's own box. Positions, offsets, rotation,
+scaling and animation all take the text with them.
+
+Style the text as you would for a `Text`. Fonts, colors and Markdown carry over. Text without a font of its own takes the
+environment's, with Dynamic Type, line spacing and alignment. SwiftUI keeps `foregroundStyle`, `kerning`, `tracking`,
+`underline` and `textCase` to itself, so put those in the text. Before iOS 26 it has no way to say which font a `Font` is
+either, so there only the text styles are recognized: `.body`, `.title3` and so on, in bold and italic too. Give text in any
+other font a `UIFont`.
+
+A few things that are good to know:
+
+- **Height.** A frame takes the height it's offered. Where it isn't offered one, as in a `ScrollView` or a `List`, it's as tall
+  as its text needs, pictures included. Put the scroll view around the flow, not inside it. On iOS 18 a `List` makes its rows
+  a little taller than they ask to be, and the frame with them. `fixedSize(horizontal: false, vertical: true)` on the flow
+  keeps it as tall as its text.
+- **Chains.** A frame that isn't offered a height takes all the text that's left, so every frame but the last needs one. The
+  frames all have to be there, too: text skips those that a `LazyVStack`, a `List` or a `TabView` with pages hasn't loaded.
+- **Column widths.** The columns of a frame are all equally wide. For a narrow one beside a wide one, give each a frame of its
+  own: `HStack(spacing: 20) { TextFlowFrame().frame(width: 120); TextFlowFrame() }`.
+- **Outlines.** Keep the `UIImage` that you give to `textRunaround(outlineOf:)`. It's traced once, so one that's made in `body`
+  is traced again and again.
+- **Text that doesn't fit.** `onFlowChange` tells you where the text went, and `oversetText` is what's left over.
+- **Touches.** A tap on the text counts for the button or gesture that the text is part of. What the text runs around keeps its
+  own.
+
+### A quote in the text
+
+What the text runs around can be text itself. With `.lines` it follows the lines of a quote, however long each of them is:
+
+<p align="center">
+  <img src="Docs/Images/quote.webp" width="100%" alt="Two columns of text with a quote in red italics across the middle. The lines beside it come up to the ends of the quote’s own lines.">
+</p>
+
+```swift
+struct Essay: View {
+    let story: AttributedString
+    let quote: AttributedString
+
+    var body: some View {
+        TextFlow(story, wrapping: .optimal) {
+            ZStack {
+                TextFlowFrame(columns: 2, gutter: 28)
+                Text(quote)
+                    .font(.title.italic())
+                    .multilineTextAlignment(.center)
+                    .frame(width: 280)
+                    .textRunaround(.lines, outset: 16)
+            }
+        }
+    }
+}
+```
+
+Leave `.lines` out, and the text goes around the quote's box instead. To balance the lines of the quote, make it a flow of its
+own that's as tall as its text:
+
+```swift
+TextFlow(quote, wrapping: .balanced) { TextFlowFrame() }
+    .fixedSize(horizontal: false, vertical: true)
+```
+
+People can type in it if it's a `TextField`. SwiftUI doesn't say where the lines of one are, so put a `Text` with the same words
+behind it, aligned the same way, and the story follows that:
+
+```swift
+TextField("Quote", text: $quote, axis: .vertical)
+    .background(alignment: .center) { Text(quote.isEmpty ? "Quote" : quote).hidden() }
+```
+
+## A page people can edit
+
+`PageLayout` is a page as a plain value: its size, the items on it from back to front, and the stories that flow through its
+text frames. `LayoutCanvas` shows one in SwiftUI and `LayoutCanvasView` in UIKit. People can move, resize and turn items, link
+frames and draw clipping paths on it, and you get the page back as they do.
+
+```swift
+struct Editor: View {
+    @State private var page: PageLayout
+
+    init(guitar: UIImage, headline: AttributedString, article: AttributedString) {
+        var page = PageLayout(size: CGSize(width: 612, height: 792), items: [
+            .text("headline", frame: CGRect(x: 36, y: 36, width: 540, height: 80)),
+            .text("left", frame: CGRect(x: 36, y: 130, width: 340, height: 626), columns: 2),
+            .text("right", frame: CGRect(x: 396, y: 330, width: 180, height: 426)),
+            .picture("guitar", Picture(guitar, clippingPath: .alphaChannel()),
+                     frame: CGRect(x: 200, y: 260, width: 260, height: 260)),
+        ])
+        page.stories = [
+            Story("title", text: headline, frames: ["headline"], wrapping: .balanced),
+            Story("body", text: article, frames: ["left", "right"], wrapping: .optimal),
+        ]
+        _page = State(initialValue: page)
+    }
+
+    var body: some View {
+        LayoutCanvas(page: $page, tool: .items)
+            .guides([.frames, .links])
+            .background(.white)
+    }
+}
+```
+
+The canvas has no paper of its own, which is why there's a white background. Text that has no color is black, in dark mode too.
+Photos can be as large as they come out of the camera. They're shown with no more pixels than the screen has for them, and other
+threads prepare those ahead of time.
+
+The page changes at every step of a drag, and SwiftUI then makes everything again that reads it. So give the canvas a small view
+of its own, as here, and keep toolbars and inspectors out of that view's `body`.
+
+In UIKit it's the same page with callbacks in place of a binding:
+
+```swift
+let canvas = LayoutCanvasView(page: page)
+canvas.guides = [.frames, .links]
+canvas.onPageChange = { document.page = $0 }
+```
+
+Everything on the page can be changed from code at any time, in either of them, and the text is set again:
+
+```swift
+page["left"]?.textFrame?.columns = 3
+page["guitar"]?.runaround = Runaround(.clippingPath, outset: 16, side: .largest)
+page[story: "body"]?.wrapping = TextWrapping(.optimal, hyphenates: true, hangsPunctuation: true)
+```
+
+What people do to the page can be undone, through the undo manager that's there for the view. To show another page in the same
+canvas call `open(_:)`, or in SwiftUI give the canvas another `id(_:)`. Then undo doesn't reach back into the last one.
+
+## Pictures and what text does about them
+
+Text gives way to items in front of it, as in QuarkXPress. Put a picture behind a frame, or set its `runaround` to `nil`, and
+text runs straight over it.
+
+A **clipping path** says which part of a picture shows:
+
+| | |
+|---|---|
+| `.alphaChannel()` | Traced around everything that isn't transparent |
+| `.nonWhiteAreas()` | Traced around everything that isn't white, for pictures without transparency |
+| `.path(UnitPath(path, in: bounds))` | Any `CGPath`: drawn in code, a letter from a font, or converted from an SVG |
+
+A **runaround** says how text keeps clear of an item. It can follow the clipping path, the box, or an outline of its own that
+the picture isn't clipped to. A picture that's added with `.picture(…)` has one that follows its clipping path, or its box if it
+has none, 12 points away. In a `Runaround(…)` you make yourself, the `outset` is 0 unless you give it one.
+
+A text frame has no runaround until you give it one. Then the text behind it goes around its box, or around the lines of the text
+in it. That's how to put a quote on a page:
+
+```swift
+page.items.append(.text("quote", frame: CGRect(x: 106, y: 560, width: 200, height: 120),
+                        runaround: Runaround(.lines, outset: 12)))
+page.stories.append(Story("quote", text: quote, frames: ["quote"], wrapping: .balanced))
+```
+
+| Setting | |
+|---|---|
+| `shape` | `.clippingPath`, `.box`, `.contour(…)`, or the `.lines` of the text in a frame |
+| `outset` | How far text stays away, the same all around or different on each side |
+| `side` | `.both`, `.left`, `.right`, or `.largest` for whichever has more room |
+| `flow` | `.beside` it, `.jumpOver` it, or `.jumpToNextColumn` |
+| `isInverted` | Text runs only inside the shape |
+| `ignoresHoles` | Whether text stays out of the holes in a shape |
+| `minimumLineWidth` | Gaps narrower than this are left empty |
+
+## Wrapping
+
+| `TextWrapping` | |
+|---|---|
+| `.standard` | Each line takes as many words as fit it |
+| `.balanced` | Lines as even as they can be, without using more of them. For headlines and captions |
+| `.optimal` | Breaks chosen for the paragraph as a whole. For body text, and best when it's justified |
+| `.character` | Words broken anywhere |
+
+Any of them can also hyphenate (`hyphenates`) and hang punctuation outside the column (`hangsPunctuation`). Justified lines are
+filled by the spaces between their words, and by their letters too only if you ask for it (`spreadsLetters`). It all works
+beside pictures as well, where every line has a different width.
+
+A story has one wrapping, and a paragraph can have its own:
+
+```swift
+text[headline].textWrapping = .balanced
+```
+
+## Printing, and finding out where text went
+
+`PageComposer` is what's underneath both canvases. Use it by itself to print a page or to find out where text went. In a PDF the
+text stays text, so it's sharp at any size and can be searched.
+
+```swift
+let composer = PageComposer()
+let pdf = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: page.size)).pdfData {
+    $0.beginPage()
+    composer.draw(page, in: $0.cgContext)
+}
+
+let flow = composer.compose(page)
+flow[frame: "left"]?.lines       // its lines, with their text and where each one is
+flow[story: "body"]?.isOverset   // whether some of it didn't fit
+flow[story: "body"]?.oversetText // what didn't fit
+```
+
+A story doesn't go on from one `PageLayout` to another by itself. You can give what didn't fit to a story on the next one. Or
+make the whole document one tall page, with the sheets one under another, and text can move between them as people edit it. To
+print a page like that, draw it once for every sheet, each time from a sheet further down. Only what's on that sheet goes into
+the PDF:
+
+```swift
+let pdf = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: sheet)).pdfData {
+    for top in stride(from: 0, to: page.size.height, by: sheet.height) {
+        $0.beginPage()
+        $0.cgContext.translateBy(x: 0, y: -top)
+        composer.draw(page, in: $0.cgContext)
+    }
+}
+```
+
+## The demo
+
+Open `Demo/CircumflexDemo.xcodeproj` and run it on an iPad or an iPhone. It has the pages from the gallery, a page for each of the
+things above, and an editor where you can change every setting and move everything. You can put pictures of your own on a page
+too, from Photos or by dropping them on it. To run it on a device, choose your team in the project's signing settings first.
+
+## What it doesn't do
+
+- Text on the page is for reading. There's no insertion point and no selection, and links in it can't be tapped. Edit it
+  somewhere else and set `Story.text`.
+- Lists made with `NSTextList` are set without their bullets or numbers. Put those in the text.
+- Pictures and Genmoji can be part of the text, but views can't (`NSTextAttachmentViewProvider`).
+- The subject of an ordinary photo isn't found for you. VisionKit can lift it (`ImageAnalysisInteraction.subjects`), and the
+  image that gives you has an alpha channel to trace.
+- A clipping path saved in a Photoshop file isn't read. Turn it into a `CGPath` yourself, or have one traced.
+- Lines run across the page. There's no vertical text.
+- The canvas speaks English, on its buttons and to VoiceOver. To have it speak anything else, put its words in your app's
+  `Localizable` strings.
+
+## Working on it
+
+`Scripts/test.sh` runs the tests in a simulator, or some of them if you name their suites. Set `CIRCUMFLEX_PROOFS` to a folder to
+have the pages they set saved there as pictures, and `CIRCUMFLEX_LONG=1` to try thousands more random pages.
+[Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md) explains how it works and what TextKit really does.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+QuarkXPress is a trademark of Quark Software, Inc., which has nothing to do with this project.
