@@ -18,8 +18,8 @@
 In print you can put a picture in the middle of the text, cut it out along its outline, and the words run around it. On a
 phone, text still comes in rectangles.
 
-Circumflex brings page layout to iOS, the way QuarkXPress did it: clipping paths of any shape, runaround, columns, linked frames,
-and lines that are broken with the whole paragraph in view. It's a Swift package for SwiftUI and UIKit, built on TextKit 2.
+Circumflex brings that kind of page layout to iOS: clipping paths of any shape, runaround, columns, linked frames, and lines that
+are broken with the whole paragraph in view. It's a Swift package for SwiftUI and UIKit, built on TextKit 2.
 
 The name is Latin for *bent around*, which is what the lines do.
 
@@ -236,8 +236,8 @@ canvas call `open(_:)`, or in SwiftUI give the canvas another `id(_:)`. Then und
 
 ## Pictures and what text does about them
 
-Text gives way to items in front of it, as in QuarkXPress. Put a picture behind a frame, or set its `runaround` to `nil`, and
-text runs straight over it.
+Text gives way to items in front of it. Put a picture behind a frame, or set its `runaround` to `nil`, and text runs straight
+over it.
 
 A **clipping path** says which part of a picture shows:
 
@@ -350,5 +350,3 @@ have the pages they set saved there as pictures, and `CIRCUMFLEX_LONG=1` to try 
 ## License
 
 MIT. See [LICENSE](LICENSE).
-
-QuarkXPress is a trademark of Quark Software, Inc., which has nothing to do with this project.

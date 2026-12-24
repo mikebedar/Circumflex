@@ -598,8 +598,9 @@ private final class PointElement: UIAccessibilityElement {
 }
 
 private extension UIColor {
-    /// The green that QuarkXPress drew clipping paths in.
+    /// The outline, its points, and what's being added to it.
     static let keep = UIColor(red: 0, green: 0.7, blue: 0.2, alpha: 1)
+    /// What's being cut out of it.
     static let cut = UIColor(red: 0.9, green: 0.15, blue: 0.15, alpha: 1)
 }
 

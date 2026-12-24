@@ -222,7 +222,7 @@ was found the same way, on iOS 18.0 as well.
 
 ## Rules of the page
 
-- Text gives way only to items in front of it. That's z-order, as in QuarkXPress.
+- Text gives way only to items in front of it, so the z-order decides.
 - An item's runaround works in the text frame's own coordinates, so turning either of them works.
 - An outline can be any path: concave, hollow, in pieces, crossing itself, with any number of points. Its inside is what
   non-zero winding says, because that's how UIKit, SwiftUI, SVG and fonts fill paths. (Letters in the system font are made of
@@ -248,8 +248,8 @@ was found the same way, on iOS 18.0 as well.
   before it. In the modes that search, the line can also go further down, to where all of it fits, if that comes out better.
 - The words on the two sides of something very narrow, like the tip of a leaf, are kept as far apart as a space would keep them.
   Otherwise they'd read as one.
-- A justified line is filled by the spaces between its words, however wide that makes them, as in QuarkXPress. Its letters stay
-  as they are unless `TextWrapping.spreadsLetters` is on, and so does a word that has a line to itself.
+- A justified line is filled by the spaces between its words, however wide that makes them. Its letters stay as they are unless
+  `TextWrapping.spreadsLetters` is on, and so does a word that has a line to itself.
 - Beside a picture, indents are counted from where the text could start and end, not from the edge of the column. Otherwise a
   picture at the edge would swallow them, and you couldn't see where a paragraph begins.
 - However large they are, indents leave 24 points of a column for the text, or all of it if it's no wider than that. In a column
