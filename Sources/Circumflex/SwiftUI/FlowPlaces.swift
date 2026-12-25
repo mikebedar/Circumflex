@@ -19,6 +19,13 @@ struct FlowPlaces {
             let fromLeft = part.textFrame.columnRects(in: place.with(height: height).box.size)
             return part.direction == .rightToLeft ? fromLeft.reversed() : fromLeft
         }
+
+        /// The frame's shape if it's `height` tall, in the coordinates that the columns are in on a page. `nil` if it's its box.
+        fileprivate func outline(height: CGFloat) -> CGPath? {
+            let place = place.with(height: height)
+            var transform = place.transform
+            return part.shape?.outline(in: place.size, part.direction).copy(using: &transform)
+        }
     }
 
     let size: CGSize
@@ -27,7 +34,7 @@ struct FlowPlaces {
 
     /// What an obstacle shows, because the view itself does the showing. It's always the same one, so that two pages with the
     /// same things in the same places are equal.
-    private static let nothing = Picture(UIImage())
+    private static let nothing = UIImage()
 
     init(_ parts: [TextFlowPart], in geometry: GeometryProxy, contours: ContourCache) {
         var frames: [Frame] = [], obstacles: [PageItem] = []
@@ -53,8 +60,8 @@ struct FlowPlaces {
                     bounds = path.boundingBoxOfPath
                     runaround.shape = .contour(.path(UnitPath(path, in: bounds)))
                 }
-                obstacles.append(.picture("obstacle \(obstacles.count)", Self.nothing, frame: place.frame(of: bounds),
-                                          rotation: place.rotation, runaround: runaround))
+                obstacles.append(.picture(id: "obstacle \(obstacles.count)", image: Self.nothing, frame: place.frame(of: bounds),
+                                          rotation: .radians(place.rotation), runaround: runaround))
             }
         }
         size = geometry.size
@@ -87,12 +94,14 @@ struct FlowPlaces {
     /// everything else in the layout does.
     ///
     /// - Parameter heights: How tall each frame is to be. If there are fewer of these than frames, the chain ends there.
-    func page(_ story: Story, heights: [CGFloat]) -> PageLayout {
+    func page(_ story: PageStory, heights: [CGFloat]) -> PageLayout {
         let columns = zip(frames, heights).flatMap { frame, height in
-            let place = frame.place.with(height: height)
+            let place = frame.place.with(height: height), outline = frame.outline(height: height)
             return frame.columnRects(height: height).enumerated().map { index, column in
-                let column = place.frame(of: column.offsetBy(dx: place.box.minX, dy: place.box.minY))
-                return PageItem.text("\(frame.id) column \(index)", frame: column, rotation: place.rotation)
+                let column = column.offsetBy(dx: place.box.minX, dy: place.box.minY)
+                let shape = outline.map { UnitPath($0, in: column) } ?? .rectangle
+                return PageItem.text(id: "\(frame.id) column \(index)", frame: place.frame(of: column),
+                                     rotation: .radians(place.rotation), shape: shape)
             }
         }
         var story = story

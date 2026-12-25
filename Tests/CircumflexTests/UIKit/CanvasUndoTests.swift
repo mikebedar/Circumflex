@@ -195,8 +195,8 @@ struct CanvasUndoTests {
     @Test("Text that an app gives to two frames after they've been linked is still there after undo and redo")
     func textSince() {
         let page = PageLayout(size: TouchSample.pageSize, items: [
-            .text("a", frame: CGRect(x: 0, y: 0, width: 200, height: 300)),
-            .text("b", frame: CGRect(x: 300, y: 0, width: 200, height: 300)),
+            .text(id: "a", frame: CGRect(x: 0, y: 0, width: 200, height: 300)),
+            .text(id: "b", frame: CGRect(x: 300, y: 0, width: 200, height: 300)),
         ])
         let sample = CanvasSample(page), canvas = sample.canvas
         canvas.tool = .link
@@ -218,7 +218,7 @@ struct CanvasUndoTests {
     func outlineHeld() throws {
         let square = UnitPath(CGPath(rect: CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6), transform: nil),
                               in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        let sample = CanvasSample(.newspaper(words: 50, picture: Picture(.scene, clippingPath: .path(square))))
+        let sample = CanvasSample(.newspaper(words: 50, picture: PageItem.Picture(.scene, clippingPath: .path(square))))
         let canvas = sample.canvas
         let start = canvas.page
         canvas.selection = "picture"

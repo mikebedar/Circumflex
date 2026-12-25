@@ -23,14 +23,15 @@ public final class LayoutCanvasView: UIView {
         case clippingPath
     }
 
-    /// Lines drawn over the page to show how it's put together. None of them are part of it.
+    /// Lines drawn over the page to show how it's put together. None of them are part of it, and none are there unless you ask
+    /// for them.
     ///
     /// While text frames are being linked or unlinked, frames and links are shown whether you ask for them or not.
     public struct Guides: OptionSet, Hashable, Sendable {
         public let rawValue: Int
         public init(rawValue: Int) { self.rawValue = rawValue }
 
-        /// The edges of every item, and the columns of every text frame, in blue.
+        /// The edges of every item, and the columns and the shape of every text frame, in blue.
         public static let frames = Guides(rawValue: 1 << 0)
         /// The clipping path of every picture that has one, in green.
         public static let clippingPaths = Guides(rawValue: 1 << 1)
@@ -60,7 +61,7 @@ public final class LayoutCanvasView: UIView {
     public private(set) var flow: PageFlow
     public var selection: PageItem.ID? { didSet { if selection != oldValue { setNeedsLayout() } } }
     public var tool = Tool.items { didSet { if tool != oldValue { startAfresh() } } }
-    public var guides: Guides = [.overset] { didSet { if guides != oldValue { setNeedsLayout() } } }
+    public var guides: Guides = [] { didSet { if guides != oldValue { setNeedsLayout() } } }
     /// Whether touches change the page. When they don't, the view only shows it.
     public var isEditable = true { didSet { if isEditable != oldValue { startAfresh() } } }
 

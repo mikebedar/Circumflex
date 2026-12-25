@@ -220,6 +220,37 @@ was found the same way, on iOS 18.0 as well.
   pixels to a point that it makes no difference.
 - It says nothing about the text in a `TextField`. But that has its lines where a `Text` with the same words has them.
 
+## How tall frames are that nobody gives a height
+
+In a `ScrollView` or a `List`, a `TextFlowFrame` has to say how tall it would like to be. SwiftUI asks every frame by itself, and
+before anybody knows where the things in the way of the text will be. So the frames of a flow go by what came of it the last time
+(`FrameHeights`):
+
+- A frame says how tall it would have to be if there was nothing but the text and the frames that share it (`TextByItself`), and
+  adds what turned out to be missing, which is the same for all of them.
+- When everything has its place, the flow tries which height is the least at which all of the text fits with things where they
+  are now. If that isn't what the frames asked for, what they go by changes, and SwiftUI lays them out again.
+
+All of that comes before anything is drawn. It mostly takes one more layout and never more than a dozen, because after the first
+step frames only grow. Otherwise a picture at the foot of a frame could move up and down with it forever.
+
+What SwiftUI does was measured on iOS 18.0 and 27.1, and it's the same on both unless it says otherwise:
+
+- A scroll view and a stack ask every frame again in the same pass. A `List` first lays its rows out as tall as they were. Then it
+  asks, and then it lays them out again, but only if a row is going to be another height. So there are layouts in which nobody has
+  heard yet what the frames would like (`Need.isInterim`).
+- A frame that's given a height isn't asked any more, but nothing says that this is why. It's found out by having them all asked
+  again: it's the one that doesn't answer.
+- A frame is offered the height it asked for as if it were any other. To tell the two apart, there's a view in it that can't be
+  seen, which is always as tall as the frame would like to be.
+- A frame doesn't always get what it asks for. In a row everything is as tall as the tallest thing in it, a stack divides up what
+  it has too much of, a `frame(maxHeight:)` holds a frame back, and on iOS 18 a list makes every row 14 points taller. Frames that
+  share the text ask for as little as they can, so it matters what they'll get. What's known about that comes from the last few
+  heights they asked for (`Stretch`).
+- A lazy stack never looks again at something that has no height. So a frame without any text in it is a thousandth of a point
+  tall.
+- When a `LazyVGrid` in a `List` would like to be another height, the list doesn't notice, whatever is in the grid.
+
 ## Rules of the page
 
 - Text gives way only to items in front of it, so the z-order decides.
@@ -239,6 +270,8 @@ was found the same way, on iOS 18.0 as well.
   story comes first on the page.
 - An outline with nothing inside it blocks nothing. Anything in one that's too thin to be seen, less than about a fiftieth of
   a point, needn't count.
+- The shape of a text frame is an outline like any other, only that what's outside it is in the way (`PageItem.edge`). The insets
+  of the frame are measured from there. If there's nothing inside it, it's the whole frame.
 - A line goes to the first place below the one before it where its first word fits, to a hundredth of a point. So text goes on
   exactly below something that's right across the column, and a word that's too wide for the gaps beside a picture goes down
   until there's one it fits. A word that's wider than the column is broken. A picture in the text can't be, so if it's wider than

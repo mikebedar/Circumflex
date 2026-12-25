@@ -25,9 +25,9 @@ struct PageTouchTests {
     @Test("Something narrower than a fingertip can be hit close by, but not in place of what the finger is on")
     func narrow() {
         let page = PageLayout(size: TouchSample.pageSize, items: [
-            .text("text", frame: CGRect(x: 50, y: 50, width: 500, height: 600)),
-            .picture("rule", Picture(UIImage()), frame: CGRect(x: 100, y: 300, width: 300, height: 1)),
-            .picture("dot", Picture(UIImage()), frame: CGRect(x: 100, y: 310, width: 10, height: 10)),
+            .text(id: "text", frame: CGRect(x: 50, y: 50, width: 500, height: 600)),
+            .picture(id: "rule", image: UIImage(), frame: CGRect(x: 100, y: 300, width: 300, height: 1)),
+            .picture(id: "dot", image: UIImage(), frame: CGRect(x: 100, y: 310, width: 10, height: 10)),
         ])
         #expect(page.item(at: CGPoint(x: 300, y: 300.5), fingertip: 44) == "rule")
         #expect(page.item(at: CGPoint(x: 300, y: 318), fingertip: 44) == "rule")
@@ -75,7 +75,7 @@ struct TakeBackTests {
     private static let changes: [(name: String, change: Change)] = [
         ("move", { $0["b"]?.frame.origin.x += 40 }),
         ("resize", { $0["b"]?.frame.size.width = 33 }),
-        ("turn", { $0["c"]?.rotation = 1 }),
+        ("turn", { $0["c"]?.radians = 1 }),
         ("clip", { $0["c"]?.picture?.clippingPath = .ellipse }),
         ("bring to front", { $0.bringToFront("a") }),
         ("send to back", { $0.sendToBack("d") }),
@@ -94,27 +94,27 @@ struct TakeBackTests {
         ("keep text clear", { $0["c"]?.runaround = Runaround(.box, outset: 40) }),
         ("move", { $0["g"]?.frame.origin.y += 40 }),
         ("remove", { $0.remove("g") }),
-        ("put something in front", { $0.items.append(.text("new", frame: .zero)) }),
-        ("put something behind", { $0.items.insert(.text("new", frame: .zero), at: 0) }),
+        ("put something in front", { $0.items.append(.text(id: "new", frame: .zero)) }),
+        ("put something behind", { $0.items.insert(.text(id: "new", frame: .zero), at: 0) }),
         ("lengthen a chain", { page in
-            page.items.append(.text("new", frame: .zero))
+            page.items.append(.text(id: "new", frame: .zero))
             page.stories.firstIndex { $0.id == "one" }.map { page.stories[$0].frames.append("new") }
         }),
-        ("write something else", { $0.stories.append(Story("new", text: Sample.text("New"), frames: [])) }),
+        ("write something else", { $0.stories.append(PageStory(id: "new", text: Sample.text("New"), frames: [])) }),
         ("resize the page", { $0.size.height = 1000 }),
     ]
 
     private let page = PageLayout(size: TouchSample.pageSize, items: [
-        .text("a", frame: CGRect(x: 0, y: 0, width: 100, height: 100)),
-        .text("b", frame: CGRect(x: 100, y: 0, width: 100, height: 100)),
-        .picture("c", Picture(UIImage()), frame: CGRect(x: 200, y: 0, width: 100, height: 100)),
-        .text("g", frame: CGRect(x: 200, y: 200, width: 100, height: 100)),
-        .text("d", frame: CGRect(x: 300, y: 0, width: 100, height: 100)),
-        .text("e", frame: CGRect(x: 400, y: 0, width: 100, height: 100)),
-        .text("f", frame: CGRect(x: 400, y: 200, width: 100, height: 100)),
+        .text(id: "a", frame: CGRect(x: 0, y: 0, width: 100, height: 100)),
+        .text(id: "b", frame: CGRect(x: 100, y: 0, width: 100, height: 100)),
+        .picture(id: "c", image: UIImage(), frame: CGRect(x: 200, y: 0, width: 100, height: 100)),
+        .text(id: "g", frame: CGRect(x: 200, y: 200, width: 100, height: 100)),
+        .text(id: "d", frame: CGRect(x: 300, y: 0, width: 100, height: 100)),
+        .text(id: "e", frame: CGRect(x: 400, y: 0, width: 100, height: 100)),
+        .text(id: "f", frame: CGRect(x: 400, y: 200, width: 100, height: 100)),
     ], stories: [
-        Story("nothing", text: Sample.text(""), frames: ["e"]),
-        Story("one", text: Sample.text("One"), frames: ["a", "b", "g", "d"]),
+        PageStory(id: "nothing", text: Sample.text(""), frames: ["e"]),
+        PageStory(id: "one", text: Sample.text("One"), frames: ["a", "b", "g", "d"]),
     ])
 
     @Test("Every change can be taken back, and then made again", arguments: changes.indices)
@@ -164,7 +164,7 @@ struct TakeBackTests {
     @Test("A page with two items of one name goes back to how it was")
     func sameName() {
         var before = page
-        before.items.insert(.text("a", frame: CGRect(x: 0, y: 500, width: 10, height: 10)), at: 3)
+        before.items.insert(.text(id: "a", frame: CGRect(x: 0, y: 500, width: 10, height: 10)), at: 3)
         for (name, change) in Self.changes {
             var after = before
             change(&after)
@@ -210,7 +210,7 @@ struct TakeBackTests {
         var linked = page
         try linked.link("f", to: "e")
         var now = linked
-        now.items.append(.text("new", frame: .zero))
+        now.items.append(.text(id: "new", frame: .zero))
         let index = try #require(now.stories.firstIndex { $0.frames == ["f", "e"] })
         now.stories[index].frames.append("new")
         now.takeBack(linked, to: page)
@@ -223,14 +223,14 @@ struct TakeBackTests {
         try linked.link("d", to: "e")
         var now = linked
         now.unlink(after: "d")
-        now.stories.append(Story("other", text: Sample.text("Other"), frames: ["e"]))
+        now.stories.append(PageStory(id: "other", text: Sample.text("Other"), frames: ["e"]))
         now.takeBack(linked, to: page)
         #expect(now.stories.filter { $0.frames.contains("e") }.map(\.id) == ["other"])
 
         var unlinked = page
         unlinked.unlink(after: "a")
         now = unlinked
-        now.stories.append(Story("other", text: Sample.text("Other"), frames: ["b"]))
+        now.stories.append(PageStory(id: "other", text: Sample.text("Other"), frames: ["b"]))
         now.takeBack(unlinked, to: page)
         #expect(now.story(in: "b")?.id == "other" && now.story(in: "a")?.frames == ["a", "g", "d"])
     }
@@ -254,7 +254,7 @@ struct TakeBackTests {
             func happen(to page: inout PageLayout) {
                 guard Bool.random(using: &random) else { return touch(&page) }
                 if let id = page.items.randomElement(using: &random)?.id, page.story(in: id) == nil {
-                    page.stories.append(Story("\(random.next())", text: Sample.text(id), frames: [id]))
+                    page.stories.append(PageStory(id: "\(random.next())", text: Sample.text(id), frames: [id]))
                 } else if let index = page.stories.indices.randomElement(using: &random) {
                     page.stories[index].text = Sample.text("\(page.stories[index].text.string) and \(random.next())")
                 }

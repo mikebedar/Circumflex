@@ -6,12 +6,13 @@ import UIKit
 struct GalleyStripTests {
     static func frame(_ id: String, width: CGFloat = 200, height: CGFloat = 100, columns: Int = 1,
                       boxes: [CGRect] = []) -> FlowFrame {
-        let item = PageItem.text(id, frame: CGRect(x: 0, y: 0, width: width, height: height), columns: columns, gutter: 20)
+        let item = PageItem.text(id: id, frame: CGRect(x: 0, y: 0, width: width, height: height), columns: columns, gutter: 20)
         let obstacles = boxes.compactMap {
-            Obstacle(.picture(id + "p", Picture(UIImage()), frame: $0, runaround: Runaround(.box)), over: item,
+            Obstacle(.picture(id: id + "p", image: UIImage(), frame: $0, runaround: Runaround(.box, outset: 0)), over: item,
                      contours: ContourCache(), margin: width)
         }
-        return FlowFrame(id: id, size: item.frame.size, textFrame: TextFrame(columns: columns, gutter: 20), obstacles: obstacles)
+        return FlowFrame(id: id, size: item.frame.size, textFrame: PageItem.TextFrame(columns: columns, gutter: 20),
+                         obstacles: obstacles)
     }
 
     @Test("A line with no room at the foot of a column goes to the head of the next, whichever frame that's in")
@@ -57,11 +58,12 @@ struct GalleyStripTests {
         bars.addRect(CGRect(x: 0, y: 0, width: 1, height: 20))
         bars.addRect(CGRect(x: 0, y: height - 20, width: 1, height: 20))
         let outline = ClippingPath.path(UnitPath(bars, in: CGRect(x: 0, y: 0, width: 1, height: height)))
-        let picture = PageItem.picture("p", Picture(UIImage()), frame: CGRect(x: -10, y: 5.4, width: 300, height: height),
-                                       runaround: Runaround(.contour(outline)))
-        let text = PageItem.text("a", frame: CGRect(x: 0, y: 0, width: 200, height: 300))
+        let picture = PageItem.picture(id: "p", image: UIImage(), frame: CGRect(x: -10, y: 5.4, width: 300, height: height),
+                                       runaround: Runaround(.contour(outline), outset: 0))
+        let text = PageItem.text(id: "a", frame: CGRect(x: 0, y: 0, width: 200, height: 300))
         let obstacle = try #require(Obstacle(picture, over: text, contours: ContourCache()))
-        let strip = GalleyStrip(frames: [FlowFrame(id: "a", size: text.frame.size, textFrame: TextFrame(), obstacles: [obstacle])])
+        let strip = GalleyStrip(frames: [FlowFrame(id: "a", size: text.frame.size, textFrame: PageItem.TextFrame(),
+                                                   obstacles: [obstacle])])
         let slots = try #require(strip.slots(atOrBelow: 3, height: 12, indents: LineIndents()))
         #expect(abs(slots.y - 25.4) <= 0.01)
     }
@@ -80,11 +82,12 @@ struct GalleyStripTests {
         let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
         let circle = ClippingPath.path(UnitPath(CGPath(ellipseIn: unit, transform: nil), in: unit))
         // It's centered on the middle of the column's head, and reaches past both of its sides.
-        let round = PageItem.picture("p", Picture(UIImage()), frame: CGRect(x: -50, y: -150, width: 300, height: 300),
-                                     runaround: Runaround(.contour(circle), minimumLineWidth: 5))
-        let text = PageItem.text("a", frame: CGRect(x: 0, y: 0, width: 200, height: 300))
+        let round = PageItem.picture(id: "p", image: UIImage(), frame: CGRect(x: -50, y: -150, width: 300, height: 300),
+                                     runaround: Runaround(.contour(circle), outset: 0, minimumTextWidth: 5))
+        let text = PageItem.text(id: "a", frame: CGRect(x: 0, y: 0, width: 200, height: 300))
         let obstacle = try #require(Obstacle(round, over: text, contours: ContourCache()))
-        let strip = GalleyStrip(frames: [FlowFrame(id: "a", size: text.frame.size, textFrame: TextFrame(), obstacles: [obstacle])])
+        let strip = GalleyStrip(frames: [FlowFrame(id: "a", size: text.frame.size, textFrame: PageItem.TextFrame(),
+                                                   obstacles: [obstacle])])
         for width in stride(from: CGFloat(10), through: 90, by: 20) {
             let slots = try #require(strip.slots(atOrBelow: 0, height: 10, indents: LineIndents()) { slots in
                 slots.spans.contains { $0.width >= width }

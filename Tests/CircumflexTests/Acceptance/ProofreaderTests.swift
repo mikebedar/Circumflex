@@ -9,12 +9,12 @@ struct ProofreaderTests {
 
     /// Two columns with a picture in the middle of the first.
     private static let page = PageLayout.filled(with: Copy.english(420, seed: 7).text, width: 540, height: 400,
-                                                TextFrame(columns: 2, gutter: 20), under: [picture(outset: 6)])
+                                                PageItem.TextFrame(columns: 2, gutter: 20), under: [picture(outset: 6)])
 
     private static func picture(outset: CGFloat, rotation: CGFloat = 0, _ path: ClippingPath? = nil) -> PageItem {
-        .picture("picture", Picture(Artwork.photograph.image, scaling: .stretch, clippingPath: path),
-                 frame: CGRect(x: 100, y: 95, width: 60, height: 90), rotation: rotation,
-                 runaround: Runaround(path == nil ? .box : .clippingPath, outset: Edges(outset)))
+        .picture(id: "picture", image: Artwork.photograph.image,
+                 frame: CGRect(x: 100, y: 95, width: 60, height: 90), rotation: .radians(rotation), scaling: .stretch,
+                 clippingPath: path, runaround: Runaround(path == nil ? .box : .clippingPath, outset: Edges(outset)))
     }
 
     private func kinds(_ flow: PageFlow, on page: PageLayout = Self.page) -> Set<Kind> {
@@ -101,7 +101,7 @@ struct ProofreaderTests {
     func wrongSide(words: String) {
         func page(_ direction: NSWritingDirection) -> PageLayout {
             let text = Sample.text(String(repeating: words + " ", count: 150)) { $0.baseWritingDirection = direction }
-            return .filled(with: text, width: 400, height: 150, TextFrame(columns: 2))
+            return .filled(with: text, width: 400, height: 150, PageItem.TextFrame(columns: 2))
         }
         let other = PageComposer().compose(page(words.hasPrefix("H") ? .rightToLeft : .leftToRight))
         #expect(kinds(PageComposer().compose(page(.natural)), on: page(.natural)) == [])

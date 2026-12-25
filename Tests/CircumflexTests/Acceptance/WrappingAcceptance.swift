@@ -43,7 +43,7 @@ struct WrappingAcceptance {
         var even: CGFloat = 0, uneven: CGFloat = 0, possible: CGFloat = 0, compared = 0
         for (seed, width) in Self.headlines {
             let text = Copy([.init(.headline, 5 + Int(seed), seed: seed)]).text
-            let manuscript = Manuscript(Story(text: text, frames: []))
+            let manuscript = Manuscript(PageStory(text: text, frames: []))
             let standard = Self.lines(text, width: width, .standard), balanced = Self.lines(text, width: width, .balanced)
             #expect(balanced.count == standard.count, "seed \(seed), \(width) wide")
             func spread(_ widths: [CGFloat]) -> CGFloat {
@@ -70,7 +70,7 @@ struct WrappingAcceptance {
     func balancedParagraph(alignment: NSTextAlignment) {
         for seed in 0..<6 as Range<UInt64> {
             let text = Copy([.init(alignment == .center ? .centered : .english, 90, seed: seed)]).text
-            let manuscript = Manuscript(Story(text: text, frames: []))
+            let manuscript = Manuscript(PageStory(text: text, frames: []))
             let standard = Self.lines(text, width: 260, .standard), balanced = Self.lines(text, width: 260, .balanced)
             let widths = balanced.map { manuscript.width($0.range) }
             #expect(balanced.count == standard.count)
@@ -88,7 +88,7 @@ struct WrappingAcceptance {
         var before = 0
         for seed in 0..<40 as Range<UInt64> {
             let text = Copy([.init(kind, 40 + Int(seed), seed: seed)]).text
-            let manuscript = Manuscript(Story(text: text, frames: []))
+            let manuscript = Manuscript(PageStory(text: text, frames: []))
             func isStranded(_ lines: [LineFlow]) -> Bool {
                 lines.count > 1 && !lines[lines.count - 1].text.trimmingCharacters(in: .whitespaces).contains(" ")
             }
@@ -110,7 +110,7 @@ struct WrappingAcceptance {
     func looseness() {
         var contrast: [TextWrapping.Mode: CGFloat] = [:], loosest: [TextWrapping.Mode: CGFloat] = [:]
         for seed in 0..<12 as Range<UInt64> {
-            let text = Copy([.init(.justified, 110, seed: seed)]).text, manuscript = Manuscript(Story(text: text, frames: []))
+            let text = Copy([.init(.justified, 110, seed: seed)]).text, manuscript = Manuscript(PageStory(text: text, frames: []))
             for mode in [TextWrapping.Mode.standard, .optimal] {
                 let looseness = Self.lines(text, width: 190, TextWrapping(mode)).dropLast().map { line in
                     let room = 190 - (line.range.location == 0 ? 14 : 0) - manuscript.width(line.range)
@@ -131,13 +131,14 @@ struct WrappingAcceptance {
     @Test("Text that's too long still fills every column, however its lines are chosen",
           arguments: [TextWrapping.Mode.balanced, .optimal], [6, 12, 20] as [UInt64])
     func tooLong(mode: TextWrapping.Mode, seed: UInt64) {
-        let pear = Picture(Artwork.pearOnWhite.image, scaling: .fill, clippingPath: .nonWhiteAreas())
+        let pear = PageItem.Picture(Artwork.pearOnWhite.image, scaling: .fill, clippingPath: .nonWhiteAreas())
         let page = PageLayout(size: PageScript.pageSize, items: [
-            .text("text", frame: CGRect(x: 10, y: 498, width: 349, height: 401), rotation: 0.2, columns: 3),
-            .picture("picture", pear, frame: CGRect(x: 182.5, y: 566.75, width: 105.25, height: 216), rotation: -2.52,
-                     runaround: Runaround(.clippingPath, ignoresHoles: false, minimumLineWidth: 60)),
-        ], stories: [Story("story", text: Copy([.init(.english, 140, seed: seed)]).text, frames: ["text"],
-                           wrapping: TextWrapping(mode, hangsPunctuation: true))])
+            .text(id: "text", frame: CGRect(x: 10, y: 498, width: 349, height: 401), rotation: .radians(0.2), columns: 3),
+            PageItem(id: "picture", frame: CGRect(x: 182.5, y: 566.75, width: 105.25, height: 216), rotation: .radians(-2.52),
+                     runaround: Runaround(.clippingPath, outset: 0, ignoresHoles: false, minimumTextWidth: 60),
+                     content: .picture(pear)),
+        ], stories: [PageStory(id: "story", text: Copy([.init(.english, 140, seed: seed)]).text, frames: ["text"],
+                               wrapping: TextWrapping(mode, hangsPunctuation: true))])
         let flow = proofread(page, "\(mode) \(seed)").stories[0], lines = flow.frames[0].columns.map(\.lines.count)
         #expect(flow.isOverset && !lines.contains(0), "there are \(lines) lines in the columns")
     }
@@ -146,7 +147,7 @@ struct WrappingAcceptance {
 
     @Test("In character mode every line is filled to the last character that fits")
     func byTheCharacter() {
-        let text = Copy.english(60, paragraphs: 1).text, manuscript = Manuscript(Story(text: text, frames: []))
+        let text = Copy.english(60, paragraphs: 1).text, manuscript = Manuscript(PageStory(text: text, frames: []))
         let lines = Self.lines(text, width: 133, .character)
         #expect(zip(lines, lines.dropFirst()).contains { $0.text.last?.isLetter == true && $1.text.first?.isLetter == true },
                 "no word is broken")
@@ -224,7 +225,7 @@ struct WrappingAcceptance {
         }
 
         private static func bar(_ x: CGFloat, _ y: CGFloat) -> PageItem {
-            .text("bar", frame: CGRect(x: x, y: y, width: 13, height: 90), runaround: Runaround(.box))
+            .text(id: "bar", frame: CGRect(x: x, y: y, width: 13, height: 90), runaround: Runaround(.box, outset: 0))
         }
     }
 
@@ -285,7 +286,7 @@ struct WrappingAcceptance {
         let words = "“So it is,” he said, “if it is so,” and so it was, or so they say. “It is.” "
         let text = Sample.text(String(repeating: words, count: 9)) { $0.alignment = .justified }
         func picture(_ id: String, _ x: CGFloat, _ y: CGFloat) -> PageItem {
-            .picture(id, Picture(Artwork.photograph.image, scaling: .stretch), frame: CGRect(x: x, y: y, width: 40, height: 60),
+            .picture(id: id, image: Artwork.photograph.image, frame: CGRect(x: x, y: y, width: 40, height: 60), scaling: .stretch,
                      runaround: Runaround(.box, outset: Edges(outset)))
         }
         // One right in the middle, and one at each side that comes no nearer than the edge of the column. The column is from 20

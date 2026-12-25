@@ -168,10 +168,9 @@ private struct Paper: View {
     let picture: UIImage?
 
     var body: some View {
-        // White, unless there's something else to print on.
-        let sheet = Picture(picture ?? .plain(.white), scaling: .stretch)
         LayoutCanvas(page: .constant(PageLayout(size: size, items: [
-            .picture("paper", sheet, frame: CGRect(origin: .zero, size: size)),
+            // White, unless there's something else to print on.
+            .picture(id: "paper", image: picture ?? .plain(.white), frame: CGRect(origin: .zero, size: size), scaling: .stretch),
         ])))
         .disabled(true)
         .allowsHitTesting(false)

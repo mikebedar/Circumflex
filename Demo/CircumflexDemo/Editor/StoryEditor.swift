@@ -4,7 +4,7 @@ import SwiftUI
 /// The text of a story to read and type, in one size and with nothing around it, while the page beside it keeps up.
 struct StoryEditor: View {
     let document: PageDocument
-    let story: Story.ID
+    let story: PageStory.ID
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {

@@ -5,17 +5,17 @@ import UIKit
 enum NoticePage {
     static let layout = PageLayout(size: CGSize(width: 560, height: 700), items: [
         .filled("panel", .tint, frame: CGRect(x: 0, y: 0, width: 560, height: 156)),
-        .text("label", frame: CGRect(x: 42, y: 40, width: 476, height: 12)),
-        .text("title", frame: CGRect(x: 42, y: 56, width: 476, height: 84)),
-        .text("first", frame: CGRect(x: 42, y: 184, width: 230, height: 474)),
-        .text("second", frame: CGRect(x: 288, y: 184, width: 230, height: 474)),
-        .picture("jar", Picture(Amphora.onWhite, clippingPath: .nonWhiteAreas()),
-                 frame: CGRect(x: 188, y: 262, width: 184, height: 286), runaround: Runaround(.clippingPath, outset: 13)),
+        .text(id: "label", frame: CGRect(x: 42, y: 40, width: 476, height: 12)),
+        .text(id: "title", frame: CGRect(x: 42, y: 56, width: 476, height: 84)),
+        .text(id: "first", frame: CGRect(x: 42, y: 184, width: 230, height: 474)),
+        .text(id: "second", frame: CGRect(x: 288, y: 184, width: 230, height: 474)),
+        .picture(id: "jar", image: Amphora.onWhite, frame: CGRect(x: 188, y: 262, width: 184, height: 286),
+                 clippingPath: .nonWhiteAreas(), runaround: Runaround(.clippingPath, outset: 13)),
     ], stories: [
-        Story("label", text: .label("Notice to view controllers"), frames: ["label"]),
-        Story("title", text: .styled("One view, and a page to put in it", Typeface.display(38), leading: 39), frames: ["title"],
-              wrapping: .balanced),
-        Story("story", text: .body(story, size: 13, leading: 16), frames: ["first", "second"], wrapping: .bookish),
+        PageStory(id: "label", text: .label("Notice to view controllers"), frames: ["label"]),
+        PageStory(id: "title", text: .styled("One view, and a page to put in it", Typeface.display(38), leading: 39),
+                  frames: ["title"], wrapping: .balanced),
+        PageStory(id: "story", text: .body(story, size: 13, leading: 16), frames: ["first", "second"], wrapping: .bookish),
     ])
 
     private static let story = """

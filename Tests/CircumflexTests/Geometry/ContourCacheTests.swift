@@ -21,9 +21,9 @@ struct ContourCacheTests {
                 let width = 10 + CGFloat(number % 7) * 4, image = bar(width: width)
                 #expect(last == nil, "The cache keeps images")
                 last = image
-                let picture = Picture(image, clippingPath: .alphaChannel())
-                let item = PageItem.picture("bar", picture, frame: CGRect(x: 0, y: 0, width: 40, height: 40),
-                                            runaround: Runaround(.clippingPath))
+                let picture = PageItem.Picture(image, clippingPath: .alphaChannel())
+                let item = PageItem(id: "bar", frame: CGRect(x: 0, y: 0, width: 40, height: 40),
+                                    runaround: Runaround(.clippingPath, outset: 0), content: .picture(picture))
                 let outline = cache.outline(.alphaChannel(), of: image), edge = cache.runaroundPath(of: item)
                 #expect(abs(outline.boundingBoxOfPath.width * 40 - width) < 0.6, "Image \(number)")
                 #expect(abs((edge?.boundingBoxOfPath.width ?? 0) - width) < 0.6, "Image \(number)")
@@ -44,15 +44,15 @@ struct ContourCacheTests {
     @Test("A picture is only traced once, however it's moved, turned and resized, and however text runs around it")
     func tracing() throws {
         let image = CountedImage(cgImage: try #require(bar(width: 20).cgImage)), cache = ContourCache()
-        let frame = PageItem.text("text", frame: CGRect(x: 0, y: 0, width: 300, height: 300))
-        var item = PageItem.picture("bar", Picture(image, clippingPath: .alphaChannel()),
-                                    frame: CGRect(x: 40, y: 40, width: 80, height: 80),
+        let frame = PageItem.text(id: "text", frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+        var item = PageItem.picture(id: "bar", image: image,
+                                    frame: CGRect(x: 40, y: 40, width: 80, height: 80), clippingPath: .alphaChannel(),
                                     runaround: Runaround(.clippingPath, outset: 5))
         let changes: [(inout PageItem) -> Void] = [
-            { _ in }, { $0.frame.origin.x += 20 }, { $0.rotation = 1 }, { $0.frame.size.width = 120 },
+            { _ in }, { $0.frame.origin.x += 20 }, { $0.radians = 1 }, { $0.frame.size.width = 120 },
             { $0.picture?.scaling = .fit }, { $0.runaround?.outset = 9 }, { $0.runaround?.side = .largest },
             { $0.runaround?.ignoresHoles.toggle() }, { $0.runaround?.isInverted = true },
-            { $0.runaround = Runaround(.contour(.alphaChannel())) },
+            { $0.runaround = Runaround(.contour(.alphaChannel()), outset: 0) },
         ]
         for change in changes {
             change(&item)
@@ -60,18 +60,18 @@ struct ContourCacheTests {
             #expect(cache.runaroundPath(of: item) != nil && !cache.outline(.alphaChannel(), of: image).isEmpty)
         }
         #expect(image.timesDrawn == 1)
-        _ = cache.outline(.alphaChannel(.init(threshold: 0.7)), of: image)
+        _ = cache.outline(.alphaChannel(threshold: 0.7), of: image)
         #expect(image.timesDrawn == 2, "Another way of tracing it")
     }
 
     @Test("Moving and turning something doesn't make its area be worked out again, and resizing it does")
     func moving() throws {
         let cache = ContourCache()
-        var item = PageItem.picture("star", Picture(UIImage()), frame: CGRect(x: 40, y: 40, width: 80, height: 80),
+        var item = PageItem.picture(id: "star", image: UIImage(), frame: CGRect(x: 40, y: 40, width: 80, height: 80),
                                     runaround: Runaround(.contour(.path(Shapes.star())), outset: 5))
         let area = try #require(cache.area(of: item))
         item.frame.origin = CGPoint(x: -7, y: 90)
-        item.rotation = 2
+        item.radians = 2
         #expect(cache.area(of: item) === area)
         item.frame.size.width = 81
         #expect(cache.area(of: item) !== area)
@@ -89,8 +89,8 @@ struct ContourCacheTests {
         let cache = ContourCache(), bar = try #require(bar(width: 20).cgImage)
         let images = (0..<300).map { _ in CountedImage(cgImage: bar) }
         var items = images.map {
-            PageItem.picture("bar", Picture($0, clippingPath: .alphaChannel()), frame: CGRect(x: 0, y: 0, width: 40, height: 40),
-                             runaround: Runaround(.clippingPath))
+            PageItem.picture(id: "bar", image: $0, frame: CGRect(x: 0, y: 0, width: 40, height: 40),
+                             clippingPath: .alphaChannel(), runaround: Runaround(.clippingPath, outset: 0))
         }
         let areas = items.map(cache.area)
         for _ in 0..<3 {

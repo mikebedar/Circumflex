@@ -35,8 +35,9 @@ struct TextWrappingTests {
     @Test("What isn't a wrapping is taken no notice of", arguments: ["", " ", "hyphenates", "fancy hyphenates"])
     func nonsense(string: String) {
         let page = { (text: NSAttributedString) in
-            PageLayout(size: CGSize(width: 90, height: 300), items: [.text("a", frame: CGRect(x: 0, y: 0, width: 90, height: 300))],
-                       stories: [Story("s", text: text, frames: ["a"], wrapping: .character)])
+            PageLayout(size: CGSize(width: 90, height: 300),
+                       items: [.text(id: "a", frame: CGRect(x: 0, y: 0, width: 90, height: 300))],
+                       stories: [PageStory(id: "s", text: text, frames: ["a"], wrapping: .character)])
         }
         let text = Self.headline(string), plain = NSMutableAttributedString(attributedString: text)
         plain.removeAttribute(.textWrapping, range: NSRange(location: 0, length: plain.length))

@@ -632,12 +632,12 @@ private struct MugPage {
     var canvas: LayoutCanvasView { sample.canvas }
 
     init(clippedBy clippingPath: ClippingPath? = nil) throws {
-        let mug = Picture(UIImage(cgImage: Desk.mug(on: .nothing)), clippingPath: clippingPath)
+        let mug = PageItem.Picture(UIImage(cgImage: Desk.mug(on: .nothing)), clippingPath: clippingPath)
         sample = CanvasSample(PageLayout(size: CGSize(width: 400, height: 440), items: [
-            .text("text", frame: CGRect(x: 20, y: 20, width: 360, height: 400)),
-            .picture("mug", mug, frame: CGRect(x: 70, y: 70, width: 270, height: 270), rotation: -0.1,
-                     runaround: Runaround(.clippingPath, outset: 7, ignoresHoles: false)),
-        ], stories: [Story(text: Sample.text(Sample.paragraphs(6), font: Sample.georgia.withSize(11)), frames: ["text"])]))
+            .text(id: "text", frame: CGRect(x: 20, y: 20, width: 360, height: 400)),
+            PageItem(id: "mug", frame: CGRect(x: 70, y: 70, width: 270, height: 270), rotation: .radians(-0.1),
+                     runaround: Runaround(.clippingPath, outset: 7, ignoresHoles: false), content: .picture(mug)),
+        ], stories: [PageStory(text: Sample.text(Sample.paragraphs(6), font: Sample.georgia.withSize(11)), frames: ["text"])]))
         sample.canvas.tool = .clippingPath
         sample.canvas.selection = "mug"
         sample.canvas.layoutIfNeeded()

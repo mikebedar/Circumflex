@@ -5,7 +5,7 @@ import UIKit
 /// Keep one for as long as you're showing a page, and give it the page again whenever something changes. It remembers how
 /// the text was set, and only sets again what the change affects.
 public final class PageComposer {
-    private var composers: [Story.ID: StoryComposer] = [:]
+    private var composers: [PageStory.ID: StoryComposer] = [:]
     private var settings: [PageItem.ID: Setting] = [:]
     let contours = ContourCache()
 
@@ -13,7 +13,7 @@ public final class PageComposer {
 
     public func compose(_ page: PageLayout) -> PageFlow {
         var page = WorkingPage(page, contours)
-        var flows: [Int: StoryFlow] = [:], used: [Story.ID: StoryComposer] = [:], settings: [PageItem.ID: Setting] = [:]
+        var flows: [Int: StoryFlow] = [:], used: [PageStory.ID: StoryComposer] = [:], settings: [PageItem.ID: Setting] = [:]
         for chain in page.order {
             let (story, places) = page.chains[chain]
             let frames = places.map { place in
@@ -44,9 +44,8 @@ public final class PageComposer {
             self.nearby = nearby
             if let before, before.item == item, before.nearby == nearby { frame = before.frame; return }
             let size = item.box.size
-            frame = FlowFrame(id: item.id, size: size, textFrame: item.textFrame ?? TextFrame(), obstacles: nearby.compactMap {
-                Obstacle($0, over: item, contours: contours, margin: size.width)
-            })
+            let obstacles = (nearby + item.edge).compactMap { Obstacle($0, over: item, contours: contours, margin: size.width) }
+            frame = FlowFrame(id: item.id, size: size, textFrame: item.textFrame ?? PageItem.TextFrame(), obstacles: obstacles)
         }
     }
 
@@ -83,7 +82,7 @@ public final class PageComposer {
         UIGraphicsPopContext()
     }
 
-    private func draw(_ picture: Picture, in size: CGSize, _ context: CGContext) {
+    private func draw(_ picture: PageItem.Picture, in size: CGSize, _ context: CGContext) {
         let rect = picture.imageRect(in: size)
         context.clip(to: CGRect(origin: .zero, size: size))
         if let path = picture.clippingPath {
@@ -94,5 +93,15 @@ public final class PageComposer {
             context.clip(using: .winding)
         }
         picture.image.draw(in: rect)
+    }
+}
+
+private extension PageItem {
+    /// What keeps a frame's text inside its shape: an item just as large, in front of it, that text only runs inside. There's
+    /// none if the shape is the frame's box.
+    var edge: [PageItem] {
+        guard let textFrame, textFrame.shape != .rectangle else { return [] }
+        return [.text(id: id, frame: frame, rotation: rotation, runaround: Runaround(
+            .contour(.path(textFrame.shape)), outset: textFrame.insets, isInverted: true, ignoresHoles: false))]
     }
 }

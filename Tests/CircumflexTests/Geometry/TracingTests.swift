@@ -28,8 +28,11 @@ struct TracingTests {
 
         var ground: UIColor? { self == .alphaChannel ? nil : .white }
 
-        func path(_ tracing: ClippingPath.Tracing = .init()) -> ClippingPath {
-            self == .alphaChannel ? .alphaChannel(tracing) : .nonWhiteAreas(tracing)
+        func path(threshold: CGFloat = 0.1, noise: CGFloat = 0.0005, smoothness: CGFloat = 0.003) -> ClippingPath {
+            switch self {
+            case .alphaChannel: .alphaChannel(threshold: threshold, noise: noise, smoothness: smoothness)
+            case .nonWhiteAreas: .nonWhiteAreas(threshold: threshold, noise: noise, smoothness: smoothness)
+            }
         }
     }
 
@@ -46,12 +49,12 @@ struct TracingTests {
             context.addPath(drawn)
             context.fillPath()
         }
-        let exact = ClippingPath.Tracing(threshold: 0.5, smoothness: 0)
-        for (tracing, most, average) in [(exact, 1, 0.25), (.init(), 2, 0.75)] as [(ClippingPath.Tracing, CGFloat, CGFloat)] {
-            let found = way.path(tracing).outline(of: image).cgPath(in: pixels)
+        let exact = way.path(threshold: 0.5, smoothness: 0)
+        for (path, most, average) in [(exact, 1, 0.25), (way.path(), 2, 0.75)] as [(ClippingPath, CGFloat, CGFloat)] {
+            let found = path.outline(of: image).cgPath(in: pixels)
             // What was found is all along what was drawn, and nothing that was drawn is missing.
             for distance in [BruteForce.distance(along: found, to: drawn), BruteForce.distance(along: drawn, to: found)] {
-                #expect(distance.most < most && distance.average < average, "\(name), \(tracing)")
+                #expect(distance.most < most && distance.average < average, "\(name), \(path)")
             }
         }
     }
@@ -79,7 +82,7 @@ struct TracingTests {
                 context.fill(CGRect(x: column, y: 0, width: 1, height: 20))
             }
         }
-        let bounds = way.path(.init(threshold: threshold)).outline(of: image).cgPath(in: Shapes.unit).boundingBoxOfPath
+        let bounds = way.path(threshold: threshold).outline(of: image).cgPath(in: Shapes.unit).boundingBoxOfPath
         #expect(abs(bounds.minX - threshold) < 0.01 && bounds.maxX == 1)
     }
 
@@ -112,7 +115,7 @@ struct TracingTests {
             context.fillPath(using: .evenOdd)
         }
         func isThere(_ x: CGFloat, _ y: CGFloat, _ noise: CGFloat) -> Bool {
-            way.path(.init(noise: noise)).outline(of: image).cgPath(in: Shapes.unit).contains(CGPoint(x: x / 400, y: y / 400))
+            way.path(noise: noise).outline(of: image).cgPath(in: Shapes.unit).contains(CGPoint(x: x / 400, y: y / 400))
         }
         #expect(isThere(200, 200, 0.0005))
         #expect(!isThere(14, 14, 0.0005) && isThere(45, 15, 0.0005), "Specks")
@@ -126,19 +129,19 @@ struct TracingTests {
         let image = Self.image(40, 40) { context in
             context.fill([CGRect(x: 5, y: 5, width: 15, height: 15), CGRect(x: 20, y: 20, width: 15, height: 15)])
         }
-        let outline = ClippingPath.alphaChannel(.init(threshold: threshold)).outline(of: image)
+        let outline = ClippingPath.alphaChannel(threshold: threshold).outline(of: image)
         #expect(outline.elements.filter { $0 == .close }.count == count)
     }
 
     @Test("An image with something everywhere has exactly the unit rectangle for its outline")
     func opaque() {
         let sizes = (1...7).flatMap { width in (1...7).map { (width, $0) } } + [(400, 3), (3, 400), (300, 199), (1500, 1100)]
-        let rough = ClippingPath.Tracing(threshold: 1, noise: 0.9, smoothness: 0.2)
+        let rough = ClippingPath.alphaChannel(threshold: 1, noise: 0.9, smoothness: 0.2)
         for size in sizes {
             for scale in [1, 3] as [CGFloat] {
                 let pixels = CGRect(x: 0, y: 0, width: CGFloat(size.0) * scale, height: CGFloat(size.1) * scale)
                 let image = Self.image(pixels.width, pixels.height, scale: scale) { $0.fill(pixels) }
-                for path in [ClippingPath.alphaChannel(), .nonWhiteAreas(), .alphaChannel(rough)] {
+                for path in [.alphaChannel(), .nonWhiteAreas(), rough] {
                     let outline = path.outline(of: image)
                     var corners: [CGPoint] = []
                     for case .move(let point) in outline.elements { corners.append(point) }
@@ -153,11 +156,10 @@ struct TracingTests {
 
     @Test("An image with nothing in it has no outline")
     func blank() {
-        let anything = ClippingPath.Tracing(threshold: 0, noise: 0)
         let clear = [UIImage(), Self.image(1, 1) { _ in }, Self.image(30, 20) { _ in }]
-        for image in clear { #expect(ClippingPath.alphaChannel(anything).outline(of: image).elements.isEmpty) }
+        for image in clear { #expect(ClippingPath.alphaChannel(threshold: 0, noise: 0).outline(of: image).elements.isEmpty) }
         for image in clear + [Self.image(1, 1, on: .white) { _ in }, Self.image(30, 20, on: .white) { _ in }] {
-            #expect(ClippingPath.nonWhiteAreas(anything).outline(of: image).elements.isEmpty)
+            #expect(ClippingPath.nonWhiteAreas(threshold: 0, noise: 0).outline(of: image).elements.isEmpty)
         }
         // This one is so many points wide that there's no number for it.
         let black = Self.image(9, 9, on: .black) { _ in }.cgImage!
@@ -171,7 +173,7 @@ struct TracingTests {
             context.fillEllipse(in: CGRect(x: -100, y: 100, width: 200, height: 200))
             context.fillEllipse(in: CGRect(x: 300, y: 300, width: 200, height: 200))
         }
-        let outline = ClippingPath.alphaChannel(.init(threshold: 0.5, smoothness: 0)).outline(of: image).cgPath(in: Shapes.unit)
+        let outline = ClippingPath.alphaChannel(threshold: 0.5, smoothness: 0).outline(of: image).cgPath(in: Shapes.unit)
         let bounds = outline.boundingBoxOfPath
         #expect(bounds.minX == 0 && bounds.maxX == 1 && bounds.maxY == 1 && abs(bounds.minY - 0.25) < 0.003)
         for (x, y, isInside) in [(0.0001, 0.5, true), (0.0001, 0.26, true), (0.0001, 0.24, false),
@@ -264,11 +266,11 @@ struct TracingTests {
                 context.fill(CGRect(x: pixel % 400, y: pixel / 400, width: 1, height: 1))
             }
         }
-        let outline = ClippingPath.alphaChannel(.init(noise: 0, smoothness: 0)).outline(of: image)
+        let outline = ClippingPath.alphaChannel(noise: 0, smoothness: 0).outline(of: image)
         #expect(!outline.elements.isEmpty)
         #expect(Shapes.unit.insetBy(dx: -0.01, dy: -0.01).contains(outline.cgPath(in: Shapes.unit).boundingBoxOfPath))
         for bad in [-1, .nan, .infinity] as [CGFloat] {
-            _ = ClippingPath.alphaChannel(.init(threshold: bad, noise: bad, smoothness: bad)).outline(of: image)
+            _ = ClippingPath.alphaChannel(threshold: bad, noise: bad, smoothness: bad).outline(of: image)
         }
     }
 }

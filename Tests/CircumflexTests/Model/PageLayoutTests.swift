@@ -6,10 +6,10 @@ import Circumflex
 struct PageLayoutTests {
     /// Frames a to f, with a story in a and b, another in d, and a picture p.
     private let page = PageLayout(size: CGSize(width: 500, height: 500), items: ["a", "b", "c", "d", "e", "f"].map {
-        .text($0, frame: CGRect(x: 0, y: 0, width: 100, height: 100))
-    } + [.picture("p", Picture(UIImage()), frame: .zero)], stories: [
-        Story("one", text: NSAttributedString(string: "One"), frames: ["a", "b"]),
-        Story("two", text: NSAttributedString(string: "Two"), frames: ["d"]),
+        .text(id: $0, frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+    } + [.picture(id: "p", image: UIImage(), frame: .zero)], stories: [
+        PageStory(id: "one", text: NSAttributedString(string: "One"), frames: ["a", "b"]),
+        PageStory(id: "two", text: NSAttributedString(string: "Two"), frames: ["d"]),
     ])
 
     @Test("Linking puts a frame at the end of the chain")
@@ -86,7 +86,7 @@ struct PageLayoutTests {
         var page = page
         page["a"]?.frame.size.width = 250
         #expect(page.items[0].frame.width == 250)
-        page["new"] = .text("new", frame: .zero)
+        page["new"] = .text(id: "new", frame: .zero)
         #expect(page.items.last?.id == "new")
         page["a"] = nil
         #expect(page["a"] == nil && page.stories[0].frames == ["b"])
@@ -96,8 +96,9 @@ struct PageLayoutTests {
 
     @Test("So are stories")
     func stories() {
-        var page = PageLayout(size: CGSize(width: 100, height: 100), items: [.text("a", frame: .zero), .text("b", frame: .zero)])
-        page[story: "s"] = Story("s", text: Sample.text("One"), frames: ["a"])
+        var page = PageLayout(size: CGSize(width: 100, height: 100),
+                              items: [.text(id: "a", frame: .zero), .text(id: "b", frame: .zero)])
+        page[story: "s"] = PageStory(id: "s", text: Sample.text("One"), frames: ["a"])
         #expect(page.stories.count == 1 && page[story: "t"] == nil)
         page[story: "s"]?.text = Sample.text("Two")
         page[story: "s"]?.frames.append("b")
@@ -114,10 +115,32 @@ struct PageLayoutTests {
         #expect(page.items.map(\.id) == ["c", "b", "d", "e", "f", "p", "a"])
     }
 
+    @Test("What isn't given an identifier gets one that nothing else has")
+    func identifiers() {
+        let items = [PageItem.text(frame: .zero), .text(frame: .zero), .picture(image: UIImage(), frame: .zero)]
+        let stories = [PageStory(text: "", frames: []), PageStory(text: "", frames: [])]
+        #expect(Set(items.map(\.id) + stories.map(\.id)).count == 5)
+    }
+
+    @Test("Text stays 12 points away from an item unless you say otherwise")
+    func distance() {
+        #expect(Runaround(.box).outset == 12)
+        #expect(PageItem.picture(image: UIImage(), frame: .zero).runaround == Runaround(.clippingPath, outset: 12))
+        #expect(PageItem.text(frame: .zero).runaround == nil)
+    }
+
+    @Test("An item says where on the page something in it is, however it's turned")
+    func transform() {
+        let item = PageItem.text(frame: CGRect(x: 100, y: 50, width: 200, height: 100), rotation: .degrees(90))
+        let corner = CGPoint.zero.applying(item.transform), middle = CGPoint(x: 100, y: 50).applying(item.transform)
+        #expect(abs(corner.x - 250) < 1e-9 && abs(corner.y) < 1e-9)
+        #expect(abs(middle.x - 200) < 1e-9 && abs(middle.y - 100) < 1e-9)
+    }
+
     @Test("A story keeps its own copy of its text")
     func ownCopy() {
         let text = NSMutableAttributedString(string: "Before")
-        let story = Story("s", text: text, frames: [])
+        let story = PageStory(id: "s", text: text, frames: [])
         text.mutableString.setString("After")
         #expect(story.text.string == "Before")
     }
@@ -127,7 +150,7 @@ struct PageLayoutTests {
         (Int.min, 1), (-3, 1), (0, 1), (1, 1), (100, 100), (101, 100), (Int.max, 100),
     ])
     func possibleColumns(asked: Int, columns: Int) {
-        var frame = TextFrame(columns: asked)
+        var frame = PageItem.TextFrame(columns: asked)
         #expect(frame.columns == columns)
         #expect(frame.columnRects(in: CGSize(width: 300, height: 100)).count == columns)
         frame.columns = 2
@@ -137,7 +160,7 @@ struct PageLayoutTests {
 
     @Test("Columns share the width that insets and gutters leave", arguments: 1...6)
     func columnRects(columns: Int) {
-        let rects = TextFrame(columns: columns, gutter: 10, insets: Edges(top: 1, left: 2, bottom: 3, right: 4))
+        let rects = PageItem.TextFrame(columns: columns, gutter: 10, insets: Edges(top: 1, left: 2, bottom: 3, right: 4))
             .columnRects(in: CGSize(width: 306, height: 104))
         #expect(rects.count == columns)
         #expect(rects.first?.minX == 2)
@@ -148,7 +171,7 @@ struct PageLayoutTests {
 
     @Test("A frame too small for its columns has empty ones, not negative ones")
     func tooSmall() {
-        let rects = TextFrame(columns: 4, gutter: 20, insets: 10).columnRects(in: CGSize(width: 30, height: 5))
+        let rects = PageItem.TextFrame(columns: 4, gutter: 20, insets: 10).columnRects(in: CGSize(width: 30, height: 5))
         #expect(rects.count == 4)
         #expect(rects.allSatisfy { $0.width == 0 && $0.height == 0 })
     }
@@ -167,14 +190,14 @@ struct OutlineTests {
     }
 
     @Test("A picture is scaled into its box", arguments: [
-        (Picture.Scaling.fit, CGRect(x: 0, y: 25, width: 100, height: 50)),
+        (PageItem.Picture.Scaling.fit, CGRect(x: 0, y: 25, width: 100, height: 50)),
         (.fill, CGRect(x: -50, y: 0, width: 200, height: 100)),
         (.stretch, CGRect(x: 0, y: 0, width: 100, height: 100)),
     ])
-    func imageRect(scaling: Picture.Scaling, rect: CGRect) {
+    func imageRect(scaling: PageItem.Picture.Scaling, rect: CGRect) {
         let context = CGContext(data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         let image = UIImage(cgImage: context!.makeImage()!)
-        #expect(Picture(image, scaling: scaling).imageRect(in: CGSize(width: 100, height: 100)) == rect)
+        #expect(PageItem.Picture(image, scaling: scaling).imageRect(in: CGSize(width: 100, height: 100)) == rect)
     }
 }

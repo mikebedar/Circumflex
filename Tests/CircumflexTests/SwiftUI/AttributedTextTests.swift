@@ -18,7 +18,7 @@ struct AttributedTextTests {
         var text = first + second
         text.mergeAttributes(AttributeContainer([.paragraphStyle: style]))
 
-        let story = Story("story", text: text, frames: ["frame"], wrapping: .balanced)
+        let story = PageStory(id: "story", text: text, frames: ["frame"], wrapping: .balanced)
         #expect(story.id == "story" && story.frames == ["frame"] && story.wrapping == .balanced)
         #expect(story.text.string == "Plain and fancy")
         #expect(story.text.attribute(.font, at: 0, effectiveRange: nil) as? UIFont == UIFont(name: "Georgia", size: 14))
@@ -31,7 +31,7 @@ struct AttributedTextTests {
 
     /// The attributes that reach a story from the first piece of a text.
     private func arrived(_ text: AttributedString) -> [NSAttributedString.Key: Any] {
-        Story(text: text, frames: []).text.attributes(at: 0, effectiveRange: nil)
+        PageStory(text: text, frames: []).text.attributes(at: 0, effectiveRange: nil)
     }
 
     @Test("SwiftUI's lines and spacing arrive as UIKit's")
@@ -67,7 +67,7 @@ struct AttributedTextTests {
         var text = AttributedString("Some words")
         text.swiftUI.foregroundColor = color
         text.swiftUI.backgroundColor = color
-        let story = Story(text: text, frames: []).text
+        let story = PageStory(text: text, frames: []).text
         let saved = try NSKeyedArchiver.archivedData(withRootObject: story, requiringSecureCoding: true)
         let read = try #require(try NSKeyedUnarchiver.unarchivedObject(ofClass: NSAttributedString.self, from: saved))
         for (scheme, style) in [(ColorScheme.light, UIUserInterfaceStyle.light), (.dark, .dark)] {
@@ -130,7 +130,7 @@ struct AttributedTextTests {
     func markdown(_ style: AttributeContainer, _ plain: UIFont) throws {
         var text = try AttributedString(markdown: "plain **bold** *slanted* ***both*** `code` **`loud`** ~~gone~~")
         text.mergeAttributes(style)
-        let story = Story(text: text, frames: []).text, code = UIFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        let story = PageStory(text: text, frames: []).text, code = UIFont.monospacedSystemFont(ofSize: 12, weight: .regular)
         for (word, family, traits) in [
             ("bold", plain, .traitBold), ("slanted", plain, .traitItalic), ("both", plain, [.traitBold, .traitItalic]),
             ("code", code, []), ("loud", code, .traitBold), ("gone", plain, []),
@@ -167,7 +167,7 @@ struct AttributedTextTests {
     func wrapping(_ wrapping: TextWrapping) throws {
         var text = AttributedString("A headline\nAnd what it’s about.")
         text[try #require(text.range(of: "head"))].textWrapping = wrapping
-        let converted = Story(text: text, frames: []).text
+        let converted = PageStory(text: text, frames: []).text
         var covered = NSRange()
         let arrived = converted.attribute(.textWrapping, at: 0, effectiveRange: &covered) as? TextWrapping
         #expect(arrived == wrapping && covered == NSRange(location: 0, length: 11))
@@ -191,12 +191,12 @@ struct AttributedTextTests {
     func part() throws {
         var text = AttributedString("Leave this out. Keep this.")
         text.swiftUI.kern = 2
-        let range = try #require(text.range(of: "Keep this.")), story = Story(text: text[range], frames: []).text
+        let range = try #require(text.range(of: "Keep this.")), story = PageStory(text: text[range], frames: []).text
         #expect(story.string == "Keep this." && story.attribute(.kern, at: 0, effectiveRange: nil) as? CGFloat == 2)
     }
 
     @Test("Text without a style of its own can't upset it", arguments: ["", "\n", "👩‍👩‍👧‍👦 é\u{2028}ü", "\u{FFFC}"])
     func oddities(_ string: String) {
-        #expect(Story(text: AttributedString(string), frames: []).text.string == string)
+        #expect(PageStory(text: AttributedString(string), frames: []).text.string == string)
     }
 }

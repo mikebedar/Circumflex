@@ -4,23 +4,25 @@ import UIKit
 /// The first pages of Moby-Dick, in the shape of what they lead up to. The whale isn't drawn: it's where the text is.
 enum WhalePage {
     static let layout = PageLayout(size: CGSize(width: 900, height: 600), items: [
-        .text("chapter", frame: CGRect(x: 38, y: 60, width: 824, height: 440)),
+        .text(id: "chapter", frame: CGRect(x: 38, y: 60, width: 824, height: 440)),
         // The chapter runs only inside its outline. What's in front of it, the title and the breath, doesn't notice.
-        .picture("whale", Picture(Whale.eye), frame: CGRect(x: 38, y: 68, width: 820, height: 433),
-                 runaround: Runaround(.contour(.path(Whale.outline)), isInverted: true, ignoresHoles: false,
-                                      minimumLineWidth: 11)),
-        .text("title", frame: CGRect(x: 52, y: 462, width: 330, height: 66)),
-        .text("credit", frame: CGRect(x: 54, y: 536, width: 420, height: 16)),
+        .picture(id: "whale", image: Whale.eye, frame: CGRect(x: 38, y: 68, width: 820, height: 433),
+                 runaround: Runaround(.contour(.path(Whale.outline)), outset: 0, isInverted: true, ignoresHoles: false,
+                                      minimumTextWidth: 11)),
+        .text(id: "title", frame: CGRect(x: 52, y: 462, width: 330, height: 66)),
+        .text(id: "credit", frame: CGRect(x: 54, y: 536, width: 420, height: 16)),
     ] + breath.indices.map { blow("breath \($0)", turned: 0.42 + 0.31 * CGFloat($0)) }, stories: [
-        Story("chapter", text: .styled(loomings, charter("Roman", 7.05), leading: 8.2, color: foam, alignment: .justified),
-              frames: ["chapter"], wrapping: TextWrapping(.optimal, hyphenates: true)),
-        Story("title", text: .styled("The Whale", UIFont(name: "BodoniSvtyTwoITCTT-BookIta", size: 58)!, leading: 60,
-                                     color: foam), frames: ["title"]),
-        Story("credit", text: .styled("The first pages of Moby-Dick, by Herman Melville", Typeface.serif(11.5),
-                                      leading: 15, color: foam.withAlphaComponent(0.72)), frames: ["credit"]),
+        PageStory(id: "chapter", text: .styled(loomings, charter("Roman", 7.05), leading: 8.2, color: foam,
+                                               alignment: .justified),
+                  frames: ["chapter"], wrapping: TextWrapping(.optimal, hyphenates: true)),
+        PageStory(id: "title", text: .styled("The Whale", UIFont(name: "BodoniSvtyTwoITCTT-BookIta", size: 58)!, leading: 60,
+                                             color: foam), frames: ["title"]),
+        PageStory(id: "credit", text: .styled("The first pages of Moby-Dick, by Herman Melville", Typeface.serif(11.5),
+                                              leading: 15, color: foam.withAlphaComponent(0.72)), frames: ["credit"]),
     ] + breath.enumerated().map { index, shout in
-        Story("breath \(index)", text: .styled(shout, charter("Italic", 9), leading: 12, color: foam.withAlphaComponent(0.8),
-                                               alignment: .right), frames: ["breath \(index)"])
+        PageStory(id: "breath \(index)", text: .styled(shout, charter("Italic", 9), leading: 12,
+                                                       color: foam.withAlphaComponent(0.8), alignment: .right),
+                  frames: ["breath \(index)"])
     })
 
     private static let breath = ["There she blows!", "there she blows!", "A hump like a snow-hill!", "It is Moby Dick!"]
@@ -29,7 +31,8 @@ enum WhalePage {
     private static func blow(_ id: PageItem.ID, turned angle: CGFloat) -> PageItem {
         let length: CGFloat = 130, off = 32 + length / 2
         let middle = CGPoint(x: 116 - cos(angle) * off, y: 190 - sin(angle) * off)
-        return .text(id, frame: CGRect(x: middle.x - length / 2, y: middle.y - 7, width: length, height: 14), rotation: angle)
+        return .text(id: id, frame: CGRect(x: middle.x - length / 2, y: middle.y - 7, width: length, height: 14),
+                     rotation: .radians(angle))
     }
 
     private static let foam = UIColor(red: 0.93, green: 0.96, blue: 0.95, alpha: 1)

@@ -45,7 +45,7 @@ extension PageLayout {
             stories[index].frames.takeBack(new, to: old, by: \.self)
         }
         // A frame that the app has put in another story since stays there, and one that it has removed stays away.
-        func had(_ frame: PageItem.ID, in story: Story) -> Bool {
+        func had(_ frame: PageItem.ID, in story: PageStory) -> Bool {
             now.stories.contains { $0.id == story.id && $0.frames.contains(frame) }
         }
         let taken = Set(stories.flatMap { story in story.frames.filter { had($0, in: story) } })

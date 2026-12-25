@@ -117,7 +117,7 @@ struct Chance {
 
 /// A character as a picture, with the outline the typeface gives it for text to follow.
 struct Glyph {
-    let picture: Picture
+    let picture: PageItem.Picture
     let outline: ClippingPath
     let size: CGSize
 
@@ -130,7 +130,7 @@ struct Glyph {
         var turn = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: -box.minX, ty: box.maxY)
         let path = upright.copy(using: &turn)!
         size = box.size
-        picture = Picture(.drawn(String(character), box.size) { $0.fill(path, color) })
+        picture = PageItem.Picture(.drawn(String(character), box.size) { $0.fill(path, color) })
         outline = .path(UnitPath(path, in: CGRect(origin: .zero, size: box.size)))
     }
 

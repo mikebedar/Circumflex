@@ -98,7 +98,7 @@ extension PageItem {
     /// A line or a panel: a picture of one color, pulled to the shape of its box. Text takes no notice of it.
     static func filled(_ id: ID, _ color: UIColor, frame: CGRect) -> PageItem {
         let label = min(frame.width, frame.height) < 3 ? "Rule" : "Panel"
-        return .picture(id, Picture(.plain(color, label), scaling: .stretch), frame: frame, runaround: nil)
+        return .picture(id: id, image: .plain(color, label), frame: frame, scaling: .stretch, runaround: nil)
     }
 
     /// The same item, with something to say about its picture to someone who can't see it.

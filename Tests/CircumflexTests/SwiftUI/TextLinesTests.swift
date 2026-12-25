@@ -4,7 +4,7 @@ import UIKit
 @testable import Circumflex
 
 /// Text that goes around other text, line by line. What comes of it when a quote is turned, scaled or turned over is checked with
-/// everything else there is to run around, in `TextRunaroundTests`.
+/// everything else there is to run around, in `TextFlowsAroundTests`.
 @Suite("Text running around the lines of other text") @MainActor
 struct TextLinesTests {
     nonisolated static let quotes = [
@@ -76,7 +76,7 @@ struct TextLinesTests {
                 Text("Above")
                 Text("Below")
             }
-            .textRunaround(.lines, outset: 0)
+            .textFlowsAround(.lines, outset: 0)
         }
         #expect(flow.lines.contains { $0.rect.minX < 300 && $0.rect.maxX > 300 && $0.rect.maxY < 130 })
         #expect(flow.lines.contains { $0.rect.minX < 300 && $0.rect.maxX > 300 && $0.rect.minY > 270 })
@@ -88,10 +88,10 @@ struct TextLinesTests {
         let flow = try Stage.flow {
             HStack(spacing: 0) {
                 let ornament = Color.clear.frame(width: 80, height: 100)
-                if hasItsOwn { ornament.textRunaround(outset: 5) } else { ornament }
+                if hasItsOwn { ornament.textFlowsAround(outset: 5) } else { ornament }
                 Text("A quote").frame(width: 120)
             }
-            .textRunaround(.lines, outset: 5)
+            .textFlowsAround(.lines, outset: 5)
         }
         func isClear(_ box: CGRect) -> Bool { !flow.lines.contains { $0.rect.intersects(box) } }
         #expect(isClear(CGRect(x: 200, y: 150, width: 80, height: 100).insetBy(dx: -4, dy: -4)) == hasItsOwn)
@@ -101,18 +101,18 @@ struct TextLinesTests {
     @Test("Text that has no words is no obstacle")
     func empty() throws {
         let plain = try Stage.flow { EmptyView() }
-        let quote = try Stage.flow { Text("").frame(width: 200, height: 100).textRunaround(.lines) }
+        let quote = try Stage.flow { Text("").frame(width: 200, height: 100).textFlowsAround(.lines) }
         let flow = try Stage.flow {
-            TextFlow(AttributedString()) { TextFlowFrame() }.frame(width: 200, height: 100).textRunaround(.lines)
+            TextFlow(AttributedString()) { TextFlowFrame() }.frame(width: 200, height: 100).textFlowsAround(.lines)
         }
         #expect(quote.lines.map(\.rect) == plain.lines.map(\.rect) && flow.lines.map(\.rect) == plain.lines.map(\.rect))
     }
 
     @Test("A view that SwiftUI tells of no text in is gone around by its box")
     func noText() throws {
-        let box = try Stage.flow { Color.clear.frame(width: 200, height: 100).textRunaround(outset: 5) }
+        let box = try Stage.flow { Color.clear.frame(width: 200, height: 100).textFlowsAround(outset: 5) }
         for thing in [AnyView(Color.clear), AnyView(TextField("", text: .constant("Some words"), axis: .vertical))] {
-            let flow = try Stage.flow { thing.frame(width: 200, height: 100).textRunaround(.lines, outset: 5) }
+            let flow = try Stage.flow { thing.frame(width: 200, height: 100).textFlowsAround(.lines, outset: 5) }
             #expect(flow.lines.map(\.rect) == box.lines.map(\.rect))
         }
     }
@@ -127,7 +127,7 @@ struct TextLinesTests {
                     ZStack {
                         TextFlowFrame()
                         quote().font(Font(font)).multilineTextAlignment(.center).frame(width: 200)
-                            .textRunaround(.lines, outset: 6)
+                            .textFlowsAround(.lines, outset: 6)
                     }
                 }
                 .onFlowChange(report)

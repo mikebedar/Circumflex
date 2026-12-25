@@ -1,11 +1,5 @@
 import SwiftUI
 
-/// What the text of a ``TextFlow`` can follow in a view, in place of a shape.
-public enum TextLines: Sendable {
-    /// The lines of the text in the view, each from where its words start to where they end.
-    case lines
-}
-
 extension View {
     /// Makes the text of a ``TextFlow`` run around this view, following a shape.
     ///
@@ -18,23 +12,23 @@ extension View {
     ///     or larger than the view. What's inside it is what `fill()` would fill.
     ///   - outset: How far text stays from the shape, however the view is scaled.
     ///   - side: Which sides of the shape text may use.
-    ///   - flow: What text does when it meets the shape.
+    ///   - behavior: What text does when it meets the shape.
     ///   - isInverted: Turns the shape inside out, so that text runs only inside it.
     ///   - ignoresHoles: Whether text stays out of holes in the shape.
-    ///   - minimumLineWidth: Gaps beside the shape narrower than this are left empty.
-    public func textRunaround(_ shape: some Shape = Rectangle(), outset: Edges = 12, side: Runaround.Side = .both,
-                              flow: Runaround.Flow = .beside, isInverted: Bool = false, ignoresHoles: Bool = true,
-                              minimumLineWidth: CGFloat = 24) -> some View {
-        modifier(TextRunaround(outline: shape is Rectangle ? .box : .shape(AnyShape(shape)), runaround: Runaround(
-            .box, outset: outset, side: side, flow: flow, isInverted: isInverted, ignoresHoles: ignoresHoles,
-            minimumLineWidth: minimumLineWidth)))
+    ///   - minimumTextWidth: Gaps beside the shape narrower than this are left empty.
+    public func textFlowsAround(_ shape: some Shape = Rectangle(), outset: Edges = 12, side: Runaround.Side = .both,
+                                behavior: Runaround.Behavior = .beside, isInverted: Bool = false, ignoresHoles: Bool = true,
+                                minimumTextWidth: CGFloat = 24) -> some View {
+        modifier(TextFlowsAround(outline: shape is Rectangle ? .box : .shape(AnyShape(shape)), runaround: Runaround(
+            .box, outset: outset, side: side, behavior: behavior, isInverted: isInverted, ignoresHoles: ignoresHoles,
+            minimumTextWidth: minimumTextWidth)))
     }
 
     /// Makes the text of a ``TextFlow`` run around this view, following the outline of the picture it shows.
     ///
     ///     Image(uiImage: amphora)
     ///         .resizable().scaledToFit()
-    ///         .textRunaround(outlineOf: amphora, outset: 16)
+    ///         .textFlowsAround(outlineOf: amphora, outset: 16)
     ///
     /// The picture is taken to be as large as fits the view. Its outline is traced from its pixels once for each `UIImage`,
     /// which takes a while, so keep the image. One that's made in `body` is traced again each time the view changes.
@@ -44,16 +38,16 @@ extension View {
     ///   - tracing: What counts as part of the picture. Unless you say otherwise, it's whatever isn't transparent.
     ///   - outset: How far text stays from the outline, however the view is scaled.
     ///   - side: Which sides of the picture text may use.
-    ///   - flow: What text does when it meets the picture.
+    ///   - behavior: What text does when it meets the picture.
     ///   - isInverted: Turns the outline inside out, so that text runs only inside it.
     ///   - ignoresHoles: Whether text stays out of holes in the picture.
-    ///   - minimumLineWidth: Gaps beside the picture narrower than this are left empty.
-    public func textRunaround(outlineOf image: UIImage, tracing: ClippingPath = .alphaChannel(), outset: Edges = 12,
-                              side: Runaround.Side = .both, flow: Runaround.Flow = .beside, isInverted: Bool = false,
-                              ignoresHoles: Bool = true, minimumLineWidth: CGFloat = 24) -> some View {
-        modifier(TextRunaround(outline: .picture(image, tracing), runaround: Runaround(
-            .box, outset: outset, side: side, flow: flow, isInverted: isInverted, ignoresHoles: ignoresHoles,
-            minimumLineWidth: minimumLineWidth)))
+    ///   - minimumTextWidth: Gaps beside the picture narrower than this are left empty.
+    public func textFlowsAround(outlineOf image: UIImage, tracing: ClippingPath = .alphaChannel(), outset: Edges = 12,
+                                side: Runaround.Side = .both, behavior: Runaround.Behavior = .beside, isInverted: Bool = false,
+                                ignoresHoles: Bool = true, minimumTextWidth: CGFloat = 24) -> some View {
+        modifier(TextFlowsAround(outline: .picture(image, tracing), runaround: Runaround(
+            .box, outset: outset, side: side, behavior: behavior, isInverted: isInverted, ignoresHoles: ignoresHoles,
+            minimumTextWidth: minimumTextWidth)))
     }
 
     /// Makes the text of a ``TextFlow`` run around the text in this view, line by line.
@@ -62,7 +56,7 @@ extension View {
     ///         .font(.title.italic())
     ///         .multilineTextAlignment(.center)
     ///         .frame(width: 280)
-    ///         .textRunaround(.lines, outset: 18)
+    ///         .textFlowsAround(.lines, outset: 18)
     ///
     /// Each line counts from where its words start to where they end, however wide the view is, and between two of them there's
     /// no way through. That goes for every `Text` in the view, and for the text of a `TextFlow` in it, which is how to have a
@@ -81,18 +75,18 @@ extension View {
     ///   - lines: Says that it's the lines to follow, and not a shape.
     ///   - outset: How far text stays from the words, however the view is scaled.
     ///   - side: Which sides of the lines text may use.
-    ///   - flow: What text does when it meets the lines.
-    ///   - minimumLineWidth: Gaps beside the lines narrower than this are left empty.
-    public func textRunaround(_ lines: TextLines, outset: Edges = 12, side: Runaround.Side = .both,
-                              flow: Runaround.Flow = .beside, minimumLineWidth: CGFloat = 24) -> some View {
+    ///   - behavior: What text does when it meets the lines.
+    ///   - minimumTextWidth: Gaps beside the lines narrower than this are left empty.
+    public func textFlowsAround(_ lines: Runaround.Lines, outset: Edges = 12, side: Runaround.Side = .both,
+                                behavior: Runaround.Behavior = .beside, minimumTextWidth: CGFloat = 24) -> some View {
         environment(\.linesAreFollowed, true)
             .tellingWhereTextIs()
-            .modifier(TextRunaround(outline: .lines([]), runaround: Runaround(
-                .box, outset: outset, side: side, flow: flow, minimumLineWidth: minimumLineWidth)))
+            .modifier(TextFlowsAround(outline: .lines([]), runaround: Runaround(
+                .box, outset: outset, side: side, behavior: behavior, minimumTextWidth: minimumTextWidth)))
     }
 }
 
-private struct TextRunaround: ViewModifier, Animatable {
+private struct TextFlowsAround: ViewModifier, Animatable {
     private(set) var outline: TextFlowPart.Outline
     private(set) var runaround: Runaround
     @Environment(\.layoutDirection) private var layoutDirection
@@ -110,7 +104,7 @@ private struct TextRunaround: ViewModifier, Animatable {
             let shape = if case .shape(let shape) = outline { shape.animatableData } else { AnyShape.AnimatableData.zero }
             let edges = runaround.outset
             let insets = EdgeInsets(top: edges.top, leading: edges.left, bottom: edges.bottom, trailing: edges.right)
-            return AnimatablePair(shape, AnimatablePair(insets.animatableData, runaround.minimumLineWidth))
+            return AnimatablePair(shape, AnimatablePair(insets.animatableData, runaround.minimumTextWidth))
         }
         set {
             if case .shape(var shape) = outline {
@@ -120,7 +114,7 @@ private struct TextRunaround: ViewModifier, Animatable {
             var insets = EdgeInsets()
             insets.animatableData = newValue.second.first
             runaround.outset = Edges(top: insets.top, left: insets.leading, bottom: insets.bottom, right: insets.trailing)
-            runaround.minimumLineWidth = newValue.second.second
+            runaround.minimumTextWidth = newValue.second.second
         }
     }
 }

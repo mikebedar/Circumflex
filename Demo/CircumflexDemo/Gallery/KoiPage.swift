@@ -4,12 +4,13 @@ import UIKit
 /// Text as the surface of a pond, with a carp in it.
 enum KoiPage {
     static let layout = PageLayout(size: CGSize(width: 900, height: 600), items: [
-        .text("title", frame: CGRect(x: 794, y: 46, width: 56, height: 320)),
-        .text("water", frame: CGRect(x: 56, y: 54, width: 704, height: 456), columns: 2, gutter: 34),
+        .text(id: "title", frame: CGRect(x: 794, y: 46, width: 56, height: 320)),
+        .text(id: "water", frame: CGRect(x: 56, y: 54, width: 704, height: 456), columns: 2, gutter: 34),
     ] + carp(at: 0).map { $0.labeled("A carp from above") }, stories: [
         // Still water, one character to a line.
-        Story("title", text: .styled("静\nか\nな\n水", mincho, leading: 46, color: ink, alignment: .center), frames: ["title"]),
-        Story("water", text: .prose(water, hoefler, leading: 17.8, color: ink), frames: ["water"], wrapping: .bookish),
+        PageStory(id: "title", text: .styled("静\nか\nな\n水", mincho, leading: 46, color: ink, alignment: .center),
+                  frames: ["title"]),
+        PageStory(id: "water", text: .prose(water, hoefler, leading: 17.8, color: ink), frames: ["water"], wrapping: .bookish),
     ])
 
     /// How long the carp takes to come back to where it was, in seconds.
@@ -24,8 +25,8 @@ enum KoiPage {
         ].map { CGPoint(x: $0, y: $1) })
         let koi = Koi(length: 292, on: round, at: time, beats: 12)
         return [
-            .picture("carp", Picture(koi.image()), frame: koi.frame,
-                     runaround: Runaround(.contour(.path(koi.outline)), outset: 14, side: .largest, minimumLineWidth: 122)),
+            .picture(id: "carp", image: koi.image(), frame: koi.frame,
+                     runaround: Runaround(.contour(.path(koi.outline)), outset: 14, side: .largest, minimumTextWidth: 122)),
         ]
     }
 

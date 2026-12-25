@@ -93,11 +93,13 @@ struct AgreementTests {
     func breaks(specimen: Specimen, wrapping: TextWrapping) throws {
         let text = specimen.text(), string = text.string as NSString
         for width in stride(from: 90, to: 500, by: 10.37) {
-            let frame = FlowFrame(id: "a", size: CGSize(width: width, height: 100_000), textFrame: TextFrame(), obstacles: [])
+            let frame = FlowFrame(id: "a", size: CGSize(width: width, height: 100_000), textFrame: PageItem.TextFrame(),
+                                  obstacles: [])
             let paragraph = Paragraph(text, at: 0, wrapping: wrapping)
             paragraph.plan(from: 0, on: GalleyStrip(frames: [frame]), changes: [])
             let planned = try #require(paragraph.plan).fragments.map { string.substring(with: NSRange($0.range)) }
-            let set = StoryComposer().compose(Story("s", text: text, frames: ["a"], wrapping: wrapping), in: [frame]).lines
+            let set = StoryComposer().compose(PageStory(id: "s", text: text, frames: ["a"], wrapping: wrapping),
+                                              in: [frame]).lines
             #expect(set.map { string.substring(with: $0.range) } == planned, "\(width) wide")
             #expect(planned.joined() == text.string, "\(width) wide")
             #expect(set.allSatisfy { $0.rect.minX > -0.05 && $0.rect.maxX < width + 0.05 }, "\(width) wide")

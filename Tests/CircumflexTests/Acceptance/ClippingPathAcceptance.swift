@@ -12,7 +12,7 @@ struct ClippingPathAcceptance {
     /// A picture over one wide column. The text is justified, so every line shows where its room begins and ends.
     private static func page(_ image: UIImage, _ path: ClippingPath?, _ shape: Runaround.Shape = .clippingPath) -> PageLayout {
         let text = Sample.text(Copy.english(420, seed: 11, paragraphs: 1).text.string) { $0.alignment = .justified }
-        let picture = PageItem.picture("picture", Picture(image, scaling: .stretch, clippingPath: path), frame: place,
+        let picture = PageItem.picture(id: "picture", image: image, frame: place, scaling: .stretch, clippingPath: path,
                                        runaround: Runaround(shape, outset: Edges(outset)))
         return .filled(with: text, width: 540, height: 500, wrapping: TextWrapping(spreadsLetters: true), under: [picture])
     }
@@ -88,9 +88,11 @@ struct ClippingPathAcceptance {
     @Test("The threshold says how much of a pixel has to be there, or how far from white it has to be",
           arguments: [0.1, 0.35, 0.8] as [CGFloat])
     func threshold(threshold: CGFloat) {
-        let tracing = ClippingPath.Tracing(threshold: threshold), unit = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
         let circle = UnitPath(CGPath(ellipseIn: unit.insetBy(dx: threshold / 2, dy: threshold / 2), transform: nil), in: unit)
-        for (paper, path) in [(.clear, .alphaChannel(tracing)), (.white, .nonWhiteAreas(tracing))] as [(UIColor, ClippingPath)] {
+        let paths: [(UIColor, ClippingPath)] = [(.clear, .alphaChannel(threshold: threshold)),
+                                                (.white, .nonWhiteAreas(threshold: threshold))]
+        for (paper, path) in paths {
             let flow = PageComposer().compose(Self.page(Self.fading(to: paper), path))
             Self.expectText(in: flow, toFollow: circle, within: 2)
         }
@@ -102,7 +104,7 @@ struct ClippingPathAcceptance {
         let image = Artwork(UnitPath(), size: CGSize(width: 400, height: 400)) { $0.fill(specks) }.image
         let bare = PageComposer().compose(Self.page(image, .path(UnitPath())))
         #expect(PageComposer().compose(Self.page(image, .alphaChannel())).differences(from: bare).isEmpty)
-        let lines = PageComposer().compose(Self.page(image, .alphaChannel(.init(noise: 0)))).stories[0].lines
+        let lines = PageComposer().compose(Self.page(image, .alphaChannel(noise: 0))).stories[0].lines
         let toPage = CGAffineTransform(translationX: Self.place.minX, y: Self.place.minY).scaledBy(x: 0.7, y: 0.7)
         for speck in specks {
             // Text has to be the outset away from each of them, and it's there on both sides.

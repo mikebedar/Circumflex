@@ -15,10 +15,10 @@ struct LinesAcceptance {
     /// An article of small justified words, which go everywhere they're allowed to, and a quote in front of it.
     private static func page(_ quote: NSAttributedString = quote(), _ runaround: Runaround? = Runaround(.lines, outset: 10),
                              turned angle: CGFloat = 0, columns: Int = 1, _ wrapping: TextWrapping = .standard) -> PageLayout {
-        var item = PageItem.text("quote", frame: place, rotation: angle, columns: columns, gutter: 60)
+        var item = PageItem.text(id: "quote", frame: place, rotation: .radians(angle), columns: columns, gutter: 60)
         item.runaround = runaround
         var page = PageLayout.filled(with: Copy.shortWords(1500), width: 480, height: 420, under: [item])
-        page.stories.append(Story("words", text: quote, frames: ["quote"], wrapping: wrapping))
+        page.stories.append(PageStory(id: "words", text: quote, frames: ["quote"], wrapping: wrapping))
         return page
     }
 
@@ -45,16 +45,16 @@ struct LinesAcceptance {
     }
 
     @Test("It follows the rules of the page with every setting, however the quote is turned and set",
-          arguments: Runaround.Flow.allCases, Runaround.Side.allCases)
-    func everySetting(flow: Runaround.Flow, side: Runaround.Side) {
+          arguments: Runaround.Behavior.allCases, Runaround.Side.allCases)
+    func everySetting(behavior: Runaround.Behavior, side: Runaround.Side) {
         let wrapping = TextWrapping(.balanced, hyphenates: true, hangsPunctuation: true)
         let text = "“Time is but the stream I go a-fishing in,” he said, “and I drink at it.”"
         for (alignment, angle) in [(.left, 0), (.center, 0.3), (.right, -2), (.justified, 0.1)] as [(NSTextAlignment, CGFloat)] {
             for isInverted in [false, true] {
-                // Turned inside out, a shape is the same whatever its flow and side.
-                guard !isInverted || flow == .beside && side == .both else { continue }
-                let runaround = Runaround(.lines, outset: Edges(top: 4, left: 12, bottom: 9, right: 2), side: side, flow: flow,
-                                          isInverted: isInverted)
+                // Turned inside out, a shape is the same whatever its behavior and side.
+                guard !isInverted || behavior == .beside && side == .both else { continue }
+                let runaround = Runaround(.lines, outset: Edges(top: 4, left: 12, bottom: 9, right: 2), side: side,
+                                          behavior: behavior, isInverted: isInverted)
                 proofread(Self.page(Self.quote(text, size: 21, aligned: alignment), runaround, turned: angle, wrapping),
                           "\(runaround), turned by \(angle) and aligned \(alignment.rawValue)")
             }
@@ -120,7 +120,8 @@ struct LinesAcceptance {
     func picture() {
         func page(_ shape: Runaround.Shape) -> PageLayout {
             .filled(with: Copy.shortWords(1500), width: 480, height: 420, under: [
-                .picture("picture", Picture(Artwork.photograph.image), frame: Self.place, runaround: Runaround(shape, outset: 10)),
+                .picture(id: "picture", image: Artwork.photograph.image, frame: Self.place,
+                         runaround: Runaround(shape, outset: 10)),
             ])
         }
         #expect(proofread(page(.lines)).differences(from: PageComposer().compose(page(.box))) == [])
@@ -132,7 +133,8 @@ struct LinesAcceptance {
     func anyOrder() throws {
         var page = Self.page(Self.quote("Simplicity is the ultimate form of sophistication, and it takes a while to get there"))
         page["quote"]?.frame.size.height = 70
-        page.items.append(.text("more", frame: CGRect(x: 300, y: 260, width: 150, height: 120), runaround: Runaround(.lines, outset: 6)))
+        page.items.append(.text(id: "more", frame: CGRect(x: 300, y: 260, width: 150, height: 120),
+                                runaround: Runaround(.lines, outset: 6)))
         page.stories[1].frames.append("more")
         let flow = proofread(page)
         #expect(try #require(flow[frame: "more"]).lines.count > 1 && Set(flow.outlines.keys) == ["quote", "more"])
@@ -145,8 +147,9 @@ struct LinesAcceptance {
     @Test("A quote can lie on a quote that lies on the article")
     func onAnother() throws {
         var page = Self.page()
-        page.items.append(.text("remark", frame: CGRect(x: 200, y: 130, width: 60, height: 60), runaround: Runaround(.lines, outset: 4)))
-        page.stories.append(Story("remark", text: Self.quote("Or\nso", size: 14), frames: ["remark"]))
+        page.items.append(.text(id: "remark", frame: CGRect(x: 200, y: 130, width: 60, height: 60),
+                                runaround: Runaround(.lines, outset: 4)))
+        page.stories.append(PageStory(id: "remark", text: Self.quote("Or\nso", size: 14), frames: ["remark"]))
         let flow = proofread(page)
         #expect(Set(flow.outlines.keys) == ["quote", "remark"])
         #expect(try #require(flow[frame: "quote"]).lines.count > 4, "the remark doesn't part any of the quote's lines")
@@ -155,7 +158,7 @@ struct LinesAcceptance {
     @Test("A story that goes on in front of itself goes around the box, because its lines there aren't known yet")
     func itself() {
         var page = Self.page()
-        page.stories = [Story("story", text: Copy.shortWords(1500), frames: ["text", "quote"])]
+        page.stories = [PageStory(id: "story", text: Copy.shortWords(1500), frames: ["text", "quote"])]
         let flow = proofread(page)
         page["quote"]?.runaround?.shape = .box
         #expect(flow.outlines.isEmpty && flow.looksLike(PageComposer().compose(page)))
@@ -167,11 +170,12 @@ struct LinesAcceptance {
                       (["a1", "b1", "a2", "b2"], ["b1"]), (["b1", "a1", "b2"], ["a1"])] as [([String], [String])])
     func circles(frames: [String], followed: [String]) {
         let items = frames.enumerated().map { index, id in
-            PageItem.text(id, frame: CGRect(x: 20 + 110 * CGFloat(index), y: 30 + 70 * CGFloat(index), width: 190, height: 180),
+            PageItem.text(id: id,
+                          frame: CGRect(x: 20 + 110 * CGFloat(index), y: 30 + 70 * CGFloat(index), width: 190, height: 180),
                           runaround: Runaround(.lines, outset: 8))
         }
         let stories = Dictionary(grouping: frames, by: \.first!).sorted { $0.key < $1.key }.map { name, frames in
-            Story("\(name)", text: Copy.english(45 * frames.count, seed: 3).text, frames: frames)
+            PageStory(id: "\(name)", text: Copy.english(45 * frames.count, seed: 3).text, frames: frames)
         }
         var page = PageLayout(size: CGSize(width: 560, height: 480), items: items, stories: stories)
         let flow = proofread(page)
@@ -185,7 +189,7 @@ struct LinesAcceptance {
     private static let changes: [PageEdit] = [
         .write("words", Copy([.init(.centered, 7, seed: 9)])), .write("words", Copy([])), .wrap("words", TextWrapping(.balanced)),
         .move("quote", to: CGPoint(x: 131, y: 80)), .resize("quote", to: CGSize(width: 140, height: 260)), .turn("quote", to: 0.4),
-        .divide("quote", TextFrame(columns: 2)), .runaround("quote", Runaround(.lines, outset: 22)),
+        .divide("quote", PageItem.TextFrame(columns: 2)), .runaround("quote", Runaround(.lines, outset: 22)),
         .runaround("quote", Runaround(.box, outset: 10)), .runaround("quote", nil), .sendToBack("quote"), .remove("quote"),
         .place("words", in: []), .place("story", in: ["text", "quote"]),
     ]
@@ -193,8 +197,8 @@ struct LinesAcceptance {
     @Test("Whatever is done to the quote, the article follows, and back again", arguments: changes)
     func oneChange(change: PageEdit) {
         let start: [PageEdit] = [
-            .add(.text("text", frame: CGRect(x: 20, y: 20, width: 440, height: 400), columns: 2)),
-            .add(.text("quote", frame: Self.place, runaround: Runaround(.lines, outset: 10))),
+            .add(.text(id: "text", frame: CGRect(x: 20, y: 20, width: 440, height: 400), columns: 2)),
+            .add(.text(id: "quote", frame: Self.place, runaround: Runaround(.lines, outset: 10))),
             .write("story", Copy([.init(.justified, 160), .init(.english, 160, seed: 2)])), .place("story", in: ["text"]),
             .write("words", Copy([.init(.centered, 11, seed: 4)])), .place("words", in: ["quote"]),
         ]

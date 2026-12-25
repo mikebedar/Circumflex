@@ -71,7 +71,9 @@ final class OverlayView: UIView {
         lazy var near = page.items.filter { fit.shows($0.extent) }
         frames.path = guides.contains(.frames) ? path(of: near) { item, path in
             path.addRect(item.box)
-            item.textFrame?.columnRects(in: item.box.size).forEach { path.addRect($0) }
+            guard let textFrame = item.textFrame else { return }
+            textFrame.columnRects(in: item.box.size).forEach { path.addRect($0) }
+            if textFrame.shape != .rectangle { path.addPath(textFrame.shape.cgPath(in: item.box)) }
         } : nil
         let inTheWay = guides.contains(.runarounds) ? page.items.map(flow.followed).filter { item in
             Obstacle.reach(of: item, contours: contours).map(fit.shows) == true

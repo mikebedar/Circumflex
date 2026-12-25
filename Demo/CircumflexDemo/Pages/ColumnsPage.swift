@@ -6,19 +6,20 @@ enum ColumnsPage {
     static let layout = PageLayout(size: CGSize(width: 638, height: 850), items: [
         .filled("panel", .tint, frame: CGRect(x: 42, y: 182, width: 554, height: 168)),
         .filled("rule", .ink, frame: CGRect(x: 42, y: 90, width: 554, height: 0.5)),
-        .text("title", frame: CGRect(x: 42, y: 40, width: 554, height: 44)),
-        .text("one", frame: CGRect(x: 42, y: 106, width: 554, height: 58)),
-        .text("two", frame: CGRect(x: 42, y: 182, width: 554, height: 168), columns: 2, gutter: 22,
+        .text(id: "title", frame: CGRect(x: 42, y: 40, width: 554, height: 44)),
+        .text(id: "one", frame: CGRect(x: 42, y: 106, width: 554, height: 58)),
+        .text(id: "two", frame: CGRect(x: 42, y: 182, width: 554, height: 168), columns: 2, gutter: 22,
               insets: Edges(top: 16, left: 20, bottom: 14, right: 20)),
-        .text("three", frame: CGRect(x: 42, y: 374, width: 554, height: 208), columns: 3, gutter: 16),
+        .text(id: "three", frame: CGRect(x: 42, y: 374, width: 554, height: 208), columns: 3, gutter: 16),
         .filled("lower rule", .clay, frame: CGRect(x: 42, y: 602, width: 554, height: 0.75)),
-        .text("four", frame: CGRect(x: 42, y: 620, width: 554, height: 150), columns: 4, gutter: 14),
+        .text(id: "four", frame: CGRect(x: 42, y: 620, width: 554, height: 150), columns: 4, gutter: 14),
     ], stories: [
-        Story("title", text: .styled("The length of a line", Typeface.display(38), leading: 42), frames: ["title"]),
-        Story("one", text: .styled(one, Typeface.italic(20), leading: 26, color: .faint), frames: ["one"], wrapping: .balanced),
-        Story("two", text: .body(two, size: 14, leading: 17), frames: ["two"], wrapping: .bookish),
-        Story("three", text: .body(three), frames: ["three"], wrapping: .bookish),
-        Story("four", text: .body(four, size: 9.4, leading: 11.5), frames: ["four"], wrapping: .bookish),
+        PageStory(id: "title", text: .styled("The length of a line", Typeface.display(38), leading: 42), frames: ["title"]),
+        PageStory(id: "one", text: .styled(one, Typeface.italic(20), leading: 26, color: .faint), frames: ["one"],
+                  wrapping: .balanced),
+        PageStory(id: "two", text: .body(two, size: 14, leading: 17), frames: ["two"], wrapping: .bookish),
+        PageStory(id: "three", text: .body(three), frames: ["three"], wrapping: .bookish),
+        PageStory(id: "four", text: .body(four, size: 9.4, leading: 11.5), frames: ["four"], wrapping: .bookish),
     ])
 
     private static let one = """

@@ -46,9 +46,9 @@ struct HyphenationTests {
                     let enough = max(widths[index], width(word.prefix(place)) + width("\u{2010}"))
                     for room in [enough + 0.1, widths[index + 1] - 0.1] {
                         let page = PageLayout(size: CGSize(width: room, height: 200),
-                                              items: [.text("a", frame: CGRect(x: 0, y: 0, width: room, height: 200))],
-                                              stories: [Story("a", text: text, frames: ["a"],
-                                                              wrapping: TextWrapping(hyphenates: true))])
+                                              items: [.text(id: "a", frame: CGRect(x: 0, y: 0, width: room, height: 200))],
+                                              stories: [PageStory(id: "a", text: text, frames: ["a"],
+                                                                  wrapping: TextWrapping(hyphenates: true))])
                         let line = try #require(PageComposer().compose(page).stories[0].lines.first)
                         #expect(line.range.length == place && line.endsInHyphen, "\(line.text) in \(name), \(room) wide")
                         #expect(line.rect.maxX < room + 0.05, "\(line.text) in \(name)")

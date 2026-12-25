@@ -11,8 +11,9 @@ struct LineWordsTests {
     private static let margin: CGFloat = 60
 
     private static func lines(of text: NSAttributedString, width: CGFloat, _ wrapping: TextWrapping = .standard) -> [LineFlow] {
-        let frame = FlowFrame(id: "a", size: CGSize(width: width, height: 100_000), textFrame: TextFrame(), obstacles: [])
-        return StoryComposer().compose(Story("s", text: text, frames: ["a"], wrapping: wrapping), in: [frame]).lines
+        let frame = FlowFrame(id: "a", size: CGSize(width: width, height: 100_000), textFrame: PageItem.TextFrame(),
+                              obstacles: [])
+        return StoryComposer().compose(PageStory(id: "s", text: text, frames: ["a"], wrapping: wrapping), in: [frame]).lines
     }
 
     /// Where the words on a line really are: where its ink is, and beyond that the space that the font leaves beside the first
@@ -49,7 +50,7 @@ struct LineWordsTests {
     /// Checks every line of some text. `slack` is for what can't be known better than that.
     private static func check(_ text: NSAttributedString, width: CGFloat, wrapping: TextWrapping = .standard,
                               slack: CGFloat = 1.3, _ comment: String, sourceLocation: SourceLocation = #_sourceLocation) {
-        let manuscript = Manuscript(Story("s", text: text, frames: []))
+        let manuscript = Manuscript(PageStory(id: "s", text: text, frames: []))
         for line in lines(of: text, width: width, wrapping) {
             // If it starts with a word that runs the other way, its box and how wide spaces usually are is all there is to go by.
             let isRightToLeft = manuscript.paragraphs[manuscript.paragraph(at: line.range.location)].isRightToLeft

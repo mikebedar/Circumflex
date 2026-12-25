@@ -46,15 +46,20 @@ extension AttributeDynamicLookup {
     }
 }
 
-extension Story {
+extension PageStory {
     /// A story whose text is an `AttributedString`. See ``Foundation/AttributeScopes/CircumflexAttributes`` for how to style it.
     ///
     /// SwiftUI's text styles have their standard sizes here, because a page looks the same whatever size people read at.
-    public init(_ id: ID = UUID().uuidString, text: some AttributedStringProtocol, frames: [PageItem.ID],
+    public init(id: ID = UUID().uuidString, text: some AttributedStringProtocol, frames: [PageItem.ID],
                 wrapping: TextWrapping = .standard) {
         let text = NSAttributedString(circumflex: AttributedString(text, including: \.circumflex), defaults: TextDefaults(),
                                       color: UIColor.following)
-        self.init(id, text: text, frames: frames, wrapping: wrapping)
+        self.init(id: id, text: text, frames: frames, wrapping: wrapping)
+    }
+
+    /// A story with plain text, in the font and size that a `Text` has if you don't say anything about it.
+    public init(id: ID = UUID().uuidString, text: String, frames: [PageItem.ID], wrapping: TextWrapping = .standard) {
+        self.init(id: id, text: AttributedString(text), frames: frames, wrapping: wrapping)
     }
 }
 

@@ -6,9 +6,10 @@ import UIKit
 @Suite("The canvas in SwiftUI") @MainActor
 struct LayoutCanvasTests {
     private static let page = PageLayout(size: CGSize(width: 300, height: 400), items: [
-        .text("text", frame: CGRect(x: 20, y: 20, width: 260, height: 360)),
-        .picture("picture", Picture(UIImage()), frame: CGRect(x: 100, y: 100, width: 80, height: 80), runaround: Runaround(.box)),
-    ], stories: [Story("story", text: Sample.text(Sample.paragraphs(2)), frames: ["text"])])
+        .text(id: "text", frame: CGRect(x: 20, y: 20, width: 260, height: 360)),
+        .picture(id: "picture", image: UIImage(), frame: CGRect(x: 100, y: 100, width: 80, height: 80),
+                 runaround: Runaround(.box, outset: 0)),
+    ], stories: [PageStory(id: "story", text: Sample.text(Sample.paragraphs(2)), frames: ["text"])])
 
     private let document = Document(page)
 
@@ -19,6 +20,11 @@ struct LayoutCanvasTests {
     }
 
     private func canvas(on stage: Stage) throws -> LayoutCanvasView { try #require(stage.find(LayoutCanvasView.self)) }
+
+    @Test("Nothing is drawn over the page unless you ask for it")
+    func quiet() throws {
+        #expect(try canvas(on: Stage { LayoutCanvas(page: .constant(Self.page)) }).guides == [])
+    }
 
     @Test("What's changed outside goes to the canvas, and doesn't come back")
     func changesIn() async throws {
@@ -74,8 +80,9 @@ struct LayoutCanvasTests {
     @Test("Everything an app could tell about the text is reported, even if no line moves", arguments: Change.allCases)
     func reports(_ change: Change) async {
         let lines = "Platform 12\nTrack 3\nCoach 7", frame = CGRect(x: 0, y: 0, width: 200, height: 40)
-        document.page = PageLayout(size: Self.page.size, items: [.text("text", frame: frame), .text("other", frame: frame)],
-                                   stories: [Story("story", text: Sample.text(lines), frames: ["text"])])
+        document.page = PageLayout(size: Self.page.size,
+                                   items: [.text(id: "text", frame: frame), .text(id: "other", frame: frame)],
+                                   stories: [PageStory(id: "story", text: Sample.text(lines), frames: ["text"])])
         let stage = Stage { DocumentView(document: document) }
         await stage.update()
         #expect(document.reports == 1 && document.flow?.stories.first?.isOverset == true)

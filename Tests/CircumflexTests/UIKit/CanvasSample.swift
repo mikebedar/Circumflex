@@ -122,18 +122,19 @@ extension LayoutCanvasView {
 
 extension PageLayout {
     /// A page of 600 by 800: a headline, three columns linked to a frame below them, and a picture on the text.
-    static func newspaper(words: Int = 700, picture: Picture? = nil) -> PageLayout {
+    static func newspaper(words: Int = 700, picture: PageItem.Picture? = nil) -> PageLayout {
         let text = Sample.paragraphs(12).split(separator: " ", omittingEmptySubsequences: false).prefix(words)
             .joined(separator: " ")
         return PageLayout(size: CGSize(width: 600, height: 800), items: [
-            .text("headline", frame: CGRect(x: 40, y: 30, width: 520, height: 50)),
-            .text("story", frame: CGRect(x: 40, y: 90, width: 520, height: 440), columns: 3, gutter: 16),
-            .text("rest", frame: CGRect(x: 40, y: 560, width: 520, height: 200), columns: 2, gutter: 16),
-            .picture("picture", picture ?? Picture(.scene), frame: CGRect(x: 220, y: 220, width: 160, height: 120)),
+            .text(id: "headline", frame: CGRect(x: 40, y: 30, width: 520, height: 50)),
+            .text(id: "story", frame: CGRect(x: 40, y: 90, width: 520, height: 440), columns: 3, gutter: 16),
+            .text(id: "rest", frame: CGRect(x: 40, y: 560, width: 520, height: 200), columns: 2, gutter: 16),
+            PageItem(id: "picture", frame: CGRect(x: 220, y: 220, width: 160, height: 120),
+                     runaround: Runaround(.clippingPath, outset: 12), content: .picture(picture ?? PageItem.Picture(.scene))),
         ], stories: [
-            Story("head", text: Sample.text("Pictures Came Later", font: UIFont(name: "Georgia-Bold", size: 36)!),
-                  frames: ["headline"]),
-            Story("body", text: Sample.text(text, font: UIFont(name: "Georgia", size: 11)!), frames: ["story", "rest"]),
+            PageStory(id: "head", text: Sample.text("Pictures Came Later", font: UIFont(name: "Georgia-Bold", size: 36)!),
+                      frames: ["headline"]),
+            PageStory(id: "body", text: Sample.text(text, font: UIFont(name: "Georgia", size: 11)!), frames: ["story", "rest"]),
         ])
     }
 }

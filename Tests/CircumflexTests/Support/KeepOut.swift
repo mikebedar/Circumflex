@@ -70,14 +70,11 @@ final class KeepOut {
     }
 
     /// Everywhere that's within the outset of the origin, as a polygon. Text to the left of a shape stays `left` away from it,
-    /// so it reaches that far to the left.
+    /// so it reaches that far to the left. Text inside a shape stays `left` away from the left of it, which is to the right.
     private static func sweep(_ runaround: Runaround, bound: Bound, give: CGFloat) -> [CGPoint] {
         var outset = runaround.outset
         if runaround.isInverted {
-            // Whether the left of a shape is still its left when it's inside out isn't written down.
-            func pick(_ a: CGFloat, _ b: CGFloat) -> CGFloat { bound == .least ? min(a, b) : max(a, b) }
-            let (across, down) = (pick(outset.left, outset.right), pick(outset.top, outset.bottom))
-            outset = Edges(top: down, left: across, bottom: down, right: across)
+            outset = Edges(top: outset.bottom, left: outset.right, bottom: outset.top, right: outset.left)
         }
         switch bound {
         case .most:
@@ -101,17 +98,17 @@ final class KeepOut {
     /// `across` is the width of a column, and `head` and `foot` are the ends of it. It's all in the coordinates of the frame.
     func blocked(_ band: ClosedRange<CGFloat>, across column: ClosedRange<CGFloat>, head: CGFloat,
                  foot: CGFloat) -> [ClosedRange<CGFloat>] {
-        if runaround.flow != .beside, !runaround.isInverted {
+        if runaround.behavior != .beside, !runaround.isInverted {
             let top = top(across: column, head: head, foot: foot)
             guard top < .infinity else { return [] }
             // The text could stop above all of the item, or only above what's in its own column.
             let isAbove = band.upperBound <= (bound == .least ? top : reach.minY)
-            if runaround.flow == .jumpToNextColumn { return isAbove ? [] : [column] }
+            if runaround.behavior == .jumpToNextColumn { return isAbove ? [] : [column] }
             if bound == .most { return isAbove || band.lowerBound >= reach.maxY ? [] : [column] }
         }
         let spans = area(in: band, across: column)
         guard !runaround.isInverted, let first = spans.first, let last = spans.last else { return spans }
-        guard runaround.flow == .beside else { return [column] }
+        guard runaround.behavior == .beside else { return [column] }
         var side = runaround.side
         if side == .largest {
             let lean = lean(across: column, head: head, foot: foot)
@@ -279,12 +276,12 @@ extension KeepOut {
             case .path(let drawn):
                 path = drawn.cgPath(in: image)
                 isCut = runaround?.shape == .clippingPath
-            case .alphaChannel(let tracing), .nonWhiteAreas(let tracing):
+            case .alphaChannel(_, _, let smoothness), .nonWhiteAreas(_, _, let smoothness):
                 // It counts everywhere the picture is in its box, whatever a clipping path of its own hides.
                 path = (picture.map { Artwork.outline(of: $0.image, by: source!) } ?? .rectangle).cgPath(in: image)
                 isCut = true
                 let pixel = picture.map { image.width / max(1, $0.image.size.width * $0.image.scale) } ?? 0
-                give = tracing.smoothness * max(image.width, image.height) + 1.5 * pixel + 0.3
+                give = smoothness * max(image.width, image.height) + 1.5 * pixel + 0.3
                 let short = give - (runaround?.outset.least ?? 0)
                 if bound == .least, short > 0 {
                     let edge = path.flattened(threshold: 0.02)
@@ -449,7 +446,7 @@ extension KeepOut {
 extension PageItem {
     /// From the item's own coordinates to the page's: the box is turned clockwise about its center.
     var toPage: CGAffineTransform {
-        CGAffineTransform(translationX: frame.midX, y: frame.midY).rotated(by: rotation)
+        CGAffineTransform(translationX: frame.midX, y: frame.midY).rotated(by: rotation.radians)
             .translatedBy(x: -frame.width / 2, y: -frame.height / 2)
     }
 }

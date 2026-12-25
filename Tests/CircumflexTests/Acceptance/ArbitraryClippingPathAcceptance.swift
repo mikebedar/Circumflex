@@ -19,11 +19,12 @@ struct ArbitraryClippingPathAcceptance {
     static func page(_ clippingPath: ClippingPath?, _ runaround: Runaround? = Runaround(.clippingPath, outset: 7),
                      columns: Int = 3, turned angle: CGFloat = 0, picture frame: CGRect = place,
                      _ text: NSAttributedString? = nil) -> PageLayout {
-        let picture = Picture(Artwork.photograph.image, scaling: .stretch, clippingPath: clippingPath)
+        let picture = PageItem.Picture(Artwork.photograph.image, scaling: .stretch, clippingPath: clippingPath)
         return PageLayout(size: PageScript.pageSize, items: [
-            .text("text", frame: CGRect(x: 30, y: 30, width: 700, height: 920), rotation: angle, columns: columns, gutter: 16),
-            .picture("picture", picture, frame: frame, runaround: runaround),
-        ], stories: [Story("story", text: text ?? small, frames: ["text"])])
+            .text(id: "text", frame: CGRect(x: 30, y: 30, width: 700, height: 920), rotation: .radians(angle), columns: columns,
+                  gutter: 16),
+            PageItem(id: "picture", frame: frame, runaround: runaround, content: .picture(picture)),
+        ], stories: [PageStory(id: "story", text: text ?? small, frames: ["text"])])
     }
 
     private static let place = CGRect(x: 170, y: 220, width: 420, height: 440)
@@ -52,9 +53,9 @@ struct ArbitraryClippingPathAcceptance {
     @Test("It does when the picture is turned, and when the text is too", arguments: hardest)
     func turned(name: String) {
         var page = Self.page(Self.outline(name))
-        page["picture"]?.rotation = 0.6
+        page["picture"]?.radians = 0.6
         proofread(page, "a turned picture")
-        page["text"]?.rotation = -0.25
+        page["text"]?.radians = -0.25
         proofread(page, "a turned picture over turned text")
     }
 
@@ -64,12 +65,13 @@ struct ArbitraryClippingPathAcceptance {
             [.move("picture", to: CGPoint(x: x, y: y)), .resize("picture", to: CGSize(width: width, height: height))]
         }
         let start: [PageEdit] = [
-            .add(.text("text", frame: CGRect(x: 30, y: 30, width: 700, height: 700), columns: 3)),
+            .add(.text(id: "text", frame: CGRect(x: 30, y: 30, width: 700, height: 700), columns: 3)),
             .write("story", Copy([.init(.headline, 5), .init(.english, 200), .init(.justified, 150),
                                   .init(.english, 200, seed: 2), .init(.english, 200, seed: 3)])),
             .place("story", in: ["text"]),
-            .add(.picture("picture", Picture(Artwork.photograph.image, scaling: .fill, clippingPath: Self.outline(name)),
-                          frame: CGRect(x: 200, y: 180, width: 330, height: 330))),
+            .add(.picture(id: "picture", image: Artwork.photograph.image,
+                          frame: CGRect(x: 200, y: 180, width: 330, height: 330), scaling: .fill,
+                          clippingPath: Self.outline(name))),
         ]
         let few: [[PageEdit]] = [
             [.move("picture", to: CGPoint(x: 208.25, y: 171.5))], place(230, 60, 170, 560),
@@ -131,7 +133,7 @@ struct ArbitraryClippingPathAcceptance {
     func ink(name: String) {
         for (turn, textTurn) in [(CGFloat(0), CGFloat(0)), (0.7, -0.2)] {
             var page = Self.page(Self.outline(name), Runaround(.clippingPath, outset: 7, ignoresHoles: false), turned: textTurn)
-            page["picture"]!.rotation = turn
+            page["picture"]!.radians = turn
             let text = Ink.text(of: page, PageComposer().compose(page)), picture = Ink.pictures(of: page), item = page["picture"]!
             #expect(text.most > 0.9 && picture.most > 0.9)
             let touching = text.overlap(with: picture)
@@ -242,8 +244,8 @@ struct ArbitraryClippingPathAcceptance {
     }
 
     @Test("Text follows what shows of a picture that's cut off by its box, or doesn't fill it",
-          arguments: Picture.Scaling.allCases)
-    func scaled(scaling: Picture.Scaling) {
+          arguments: PageItem.Picture.Scaling.allCases)
+    func scaled(scaling: PageItem.Picture.Scaling) {
         for (width, height) in [(CGFloat(420), CGFloat(200)), (150, 460)] {
             for name in ["pear", "letters(\"@\")"] + (isLong ? ["scatter", "odd(13)"] : []) {
                 var page = Self.page(Self.outline(name), picture: CGRect(x: 200, y: 200, width: width, height: height))

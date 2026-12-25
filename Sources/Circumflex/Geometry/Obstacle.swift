@@ -12,11 +12,11 @@ struct Obstacle: Equatable {
     let top: CGFloat
     let bottom: CGFloat
     /// Gaps it leaves that are narrower than this are no use to text.
-    let minimumLineWidth: CGFloat
+    let minimumTextWidth: CGFloat
 
     /// Everywhere that's closed to text.
     private let closed: Silhouette
-    private let flow: Runaround.Flow
+    private let behavior: Runaround.Behavior
     private let side: Runaround.Side
     /// Whether it's in the way in each of the frame's columns, if text has to jump there.
     private let isInTheWay: [CGRect: Bool]
@@ -35,16 +35,16 @@ struct Obstacle: Equatable {
         guard let bounds = closed.bounds, (runaround.isInverted ? Silhouette(area.shape, toFrame) : closed).touches(near)
         else { return nil }
         self.closed = closed
-        flow = runaround.isInverted ? .beside : runaround.flow
+        behavior = runaround.isInverted ? .beside : runaround.behavior
         side = runaround.isInverted ? .both : runaround.side
-        minimumLineWidth = runaround.minimumLineWidth
+        minimumTextWidth = runaround.minimumTextWidth
         (left, right, top) = (bounds.minX, bounds.maxX, bounds.minY)
-        bottom = flow == .jumpToNextColumn ? .infinity : bounds.maxY
+        bottom = behavior == .jumpToNextColumn ? .infinity : bounds.maxY
         func inEachColumn<Fact>(_ fact: (CGRect) -> Fact) -> [CGRect: Fact] {
             Dictionary((frame.textFrame?.columnRects(in: page.size) ?? []).map { ($0, fact($0)) }) { first, _ in first }
         }
-        isInTheWay = flow == .beside ? [:] : inEachColumn(closed.touches)
-        roomierSides = flow == .beside && side == .largest ? inEachColumn(closed.roomierSide) : [:]
+        isInTheWay = behavior == .beside ? [:] : inEachColumn(closed.touches)
+        roomierSides = behavior == .beside && side == .largest ? inEachColumn(closed.roomierSide) : [:]
     }
 
     /// The box on the page that an item can matter in, or `nil` if it never matters. It's no obstacle to a text frame whose own
@@ -56,7 +56,7 @@ struct Obstacle: Equatable {
     /// The parts of `column` that a line between two heights can't use, left to right and not overlapping.
     func blocked(from minY: CGFloat, to maxY: CGFloat, in column: CGRect) -> [Span] {
         let measure = Span(column.minX, column.maxX)
-        guard flow == .beside else {
+        guard behavior == .beside else {
             return maxY > top && minY < bottom && isInTheWay[column] ?? closed.touches(column) ? [measure] : []
         }
         let spans = covered(from: minY, to: maxY, in: column)
@@ -77,7 +77,7 @@ struct Obstacle: Equatable {
         guard !blocked(from: y, to: y + height, in: column).isEmpty else { return .infinity }
         // Anything nearer than this may only be `y` itself, and looking there again would never end.
         let nearest = y + Silhouette.rounding
-        guard flow == .beside else { return max(nearest, bottom) }
+        guard behavior == .beside else { return max(nearest, bottom) }
         let next = closed.nextEnd(from: y, in: Span(column.minX, column.maxX))
         return max(nearest, next > nearest ? next : min(y + 1, bottom))
     }

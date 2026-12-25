@@ -22,6 +22,7 @@ final class PageViewController: UIViewController {
         paper.layer.shadowRadius = 10
         paper.layer.shadowOffset = CGSize(width: 0, height: 3)
 
+        canvas.guides = .overset
         canvas.onFlowChange = { [weak self] in self?.show($0) }
         show(canvas.flow)
 

@@ -70,16 +70,18 @@ struct LinePlannerTests {
     @Test("If text doesn't fit on a turned page, it still goes in every column",
           arguments: [TextWrapping.Mode.balanced, .optimal])
     func oversetOnTurnedPage(mode: TextWrapping.Mode) {
-        let frame = PageItem.text("a", frame: CGRect(x: 10, y: 498, width: 349, height: 401), rotation: 0.2, columns: 3)
-        let pear = Picture(Artwork.pearOnWhite.image, scaling: .fill, clippingPath: .nonWhiteAreas())
-        let picture = PageItem.picture("p", pear, frame: CGRect(x: 182.5, y: 566.75, width: 105.25, height: 216), rotation: -2.52,
-                                       runaround: Runaround(.clippingPath, ignoresHoles: false, minimumLineWidth: 60))
+        let frame = PageItem.text(id: "a", frame: CGRect(x: 10, y: 498, width: 349, height: 401), rotation: .radians(0.2),
+                                  columns: 3)
+        let pear = PageItem.Picture(Artwork.pearOnWhite.image, scaling: .fill, clippingPath: .nonWhiteAreas())
+        let picture = PageItem(id: "p", frame: CGRect(x: 182.5, y: 566.75, width: 105.25, height: 216), rotation: .radians(-2.52),
+                               runaround: Runaround(.clippingPath, outset: 0, ignoresHoles: false, minimumTextWidth: 60),
+                               content: .picture(pear))
         let composer = PageComposer()
         for seed in 1...12 as ClosedRange<UInt64> {
             let text = Copy([.init(.english, 180, seed: seed)]).text
             func story(_ mode: TextWrapping.Mode) -> StoryFlow {
                 composer.compose(PageLayout(size: CGSize(width: 400, height: 1000), items: [frame, picture], stories: [
-                    Story("a", text: text, frames: ["a"], wrapping: TextWrapping(mode, hangsPunctuation: true)),
+                    PageStory(id: "a", text: text, frames: ["a"], wrapping: TextWrapping(mode, hangsPunctuation: true)),
                 ])).stories[0]
             }
             let filled = story(.standard)
@@ -133,7 +135,7 @@ struct LinePlannerTests {
             // In a frame with several columns, what's below the reach in one may be beside another that's all above it.
             if foot < height, columns.count == 1 {
                 let box = CGRect(x: -5, y: foot, width: copy.frame.frame.width + 10, height: height)
-                let new = PageItem.picture("new", Picture(UIImage()), frame: box, runaround: Runaround(.box))
+                let new = PageItem.picture(id: "new", image: UIImage(), frame: box, runaround: Runaround(.box, outset: 0))
                 #expect(replan(with: copy.pictures + [new]) == plan, "\(copy)")
                 added += 1
             }
@@ -158,11 +160,11 @@ struct LinePlannerTests {
         case post, point, slope
 
         func picture(at x: CGFloat, number: Int) -> PageItem {
-            let width = 0.2 + CGFloat(number % 20) * 0.3, box = Runaround(.box)
+            let width = 0.2 + CGFloat(number % 20) * 0.3, box = Runaround(.box, outset: 0)
             let outline = CGMutablePath()
             switch self {
             case .post:
-                return .picture("p", Picture(UIImage()), frame: CGRect(x: x, y: 0, width: width, height: 200), runaround: box)
+                return .picture(id: "p", image: UIImage(), frame: CGRect(x: x, y: 0, width: width, height: 200), runaround: box)
             case .point:
                 // The end of it only just reaches into the second line.
                 outline.addLines(between: [CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 0), CGPoint(x: 0.5, y: 1)])
@@ -173,8 +175,8 @@ struct LinePlannerTests {
             outline.closeSubpath()
             let path = ClippingPath.path(UnitPath(outline, in: CGRect(x: 0, y: 0, width: 1, height: 1)))
             let height = self == .point ? 12.4 + CGFloat(number) * 0.02 : 200
-            return .picture("p", Picture(UIImage()), frame: CGRect(x: x - 5, y: 0, width: 10, height: height),
-                            runaround: Runaround(.contour(path)))
+            return .picture(id: "p", image: UIImage(), frame: CGRect(x: x - 5, y: 0, width: 10, height: height),
+                            runaround: Runaround(.contour(path), outset: 0))
         }
     }
 
@@ -185,13 +187,13 @@ struct LinePlannerTests {
                                   font: UIFont(name: "Baskerville", size: 10.8)!) { $0.alignment = alignment }
         let hebrew = Sample.text("שלום עולם זה ספר על אותיות ומילים שנכתב בידי אדם אחד לפני שנים רבות בעיר קטנה על שפת הים",
                                  font: UIFont(name: "ArialHebrew", size: 10.8)!) { $0.alignment = alignment }
-        let frame = PageItem.text("a", frame: CGRect(x: 0, y: 0, width: 169, height: 200))
+        let frame = PageItem.text(id: "a", frame: CGRect(x: 0, y: 0, width: 169, height: 200))
         for (text, isHebrew) in [(english, false), (hebrew, true)] {
             var divided = 0
             for number in 0..<60 {
                 let picture = sliver.picture(at: 20 + CGFloat(number) * 2.3, number: number)
                 let page = PageLayout(size: frame.frame.size, items: [frame, picture],
-                                      stories: [Story("a", text: text, frames: ["a"])])
+                                      stories: [PageStory(id: "a", text: text, frames: ["a"])])
                 let lines = PageComposer().compose(page).stories[0].lines
                 for (line, next) in zip(lines, lines.dropFirst()) where line.rect.minY == next.rect.minY {
                     divided += 1

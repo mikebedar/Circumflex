@@ -45,7 +45,7 @@ struct TabTests {
         let text = Sample.text("one\ttwo\t\tthree four\t\tfive") {
             ($0.tabStops, $0.defaultTabInterval, $0.alignment) = ([Self.stop(60, .left), Self.stop(130, .left)], 36, alignment)
         }
-        let page = PageLayout.filled(with: text, width: 110, height: 1000, TextFrame(columns: 2, gutter: 10))
+        let page = PageLayout.filled(with: text, width: 110, height: 1000, PageItem.TextFrame(columns: 2, gutter: 10))
         let lines = PageComposer().compose(page).stories[0].lines
         #expect(lines.filter { $0.text == "\t" }.count == 5)
         #expect(lines.allSatisfy { $0.rect.minX > -0.05 && $0.rect.maxX < 50.05 }, "\(lines.map(\.rect))")

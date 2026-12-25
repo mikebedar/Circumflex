@@ -5,25 +5,25 @@ import UIKit
 enum WrappingPage {
     static let layout: PageLayout = {
         var page = PageLayout(size: CGSize(width: 638, height: 850), items: [
-            .text("title", frame: CGRect(x: 42, y: 40, width: 554, height: 44)),
-            .text("standfirst", frame: CGRect(x: 42, y: 86, width: 554, height: 42)),
+            .text(id: "title", frame: CGRect(x: 42, y: 40, width: 554, height: 44)),
+            .text(id: "standfirst", frame: CGRect(x: 42, y: 86, width: 554, height: 42)),
             .filled("rule", .ink, frame: CGRect(x: 42, y: 138, width: 554, height: 0.5)),
         ], stories: [
-            Story("title", text: .styled("Where to end a line", Typeface.display(38), leading: 42), frames: ["title"]),
-            Story("standfirst", text: .styled(standfirst, Typeface.italic(15), leading: 19, color: .faint),
-                  frames: ["standfirst"], wrapping: .balanced),
+            PageStory(id: "title", text: .styled("Where to end a line", Typeface.display(38), leading: 42), frames: ["title"]),
+            PageStory(id: "standfirst", text: .styled(standfirst, Typeface.italic(15), leading: 19, color: .faint),
+                      frames: ["standfirst"], wrapping: .balanced),
         ])
         for (index, way) in ways.enumerated() {
             let x = 42 + CGFloat(index) * 142, label = "label \(way.id)"
             let note = NSAttributedString.styled(way.note, Typeface.italic(11.5), leading: 14, color: .faint)
             page.items += [
-                .text(label, frame: CGRect(x: x, y: 152, width: 128, height: 40)),
-                .text(way.id, frame: CGRect(x: x, y: 204, width: 128, height: 604)),
+                .text(id: label, frame: CGRect(x: x, y: 152, width: 128, height: 40)),
+                .text(id: way.id, frame: CGRect(x: x, y: 204, width: 128, height: 604)),
             ]
             page.stories += [
-                Story(label, text: .label(way.title + "\n", spaceAfter: 2) + note, frames: [label], wrapping: .balanced),
-                Story(way.id, text: article, frames: [way.id],
-                      wrapping: TextWrapping(way.mode, hyphenates: way.mode != .character)),
+                PageStory(id: label, text: .label(way.title + "\n", spaceAfter: 2) + note, frames: [label], wrapping: .balanced),
+                PageStory(id: way.id, text: article, frames: [way.id],
+                          wrapping: TextWrapping(way.mode, hyphenates: way.mode != .character)),
             ]
         }
         return page

@@ -32,7 +32,7 @@ private struct RandomEditor {
     private(set) var steps: [[PageEdit]] = []
     private var random: Seeded
     private var desk = PageScript.Desk()
-    private var copies: [Story.ID: Copy] = [:]
+    private var copies: [PageStory.ID: Copy] = [:]
     /// What's to come when one thing leads to another, as when something is dragged.
     private var coming: [[PageEdit]] = []
     private var added = 0
@@ -91,8 +91,8 @@ private struct RandomEditor {
 
     private mutating func quoteItem(_ id: String) -> PageItem {
         let frame = CGRect(x: length(0...500), y: length(0...760), width: length(60...320), height: length(30...260))
-        var item = PageItem.text(id, frame: frame, rotation: random.chance(0.3) ? angle() : 0)
-        item.textFrame = random.chance(0.8) ? TextFrame() : textFrame()
+        var item = PageItem.text(id: id, frame: frame, rotation: .radians(random.chance(0.3) ? angle() : 0))
+        item.textFrame = random.chance(0.8) ? PageItem.TextFrame() : textFrame()
         item.runaround = random.chance(0.9) ? runaround() : nil
         return item
     }
@@ -104,7 +104,7 @@ private struct RandomEditor {
         let frame = CGRect(x: 10 + cell.width * CGFloat(index % across) + length(0...20),
                            y: 10 + cell.height * CGFloat(index / across) + length(0...20),
                            width: cell.width - length(20...80), height: cell.height - length(20...90))
-        var item = PageItem.text(id, frame: frame, rotation: hasShapes && random.chance(0.3) ? angle() : 0)
+        var item = PageItem.text(id: id, frame: frame, rotation: .radians(hasShapes && random.chance(0.3) ? angle() : 0))
         item.textFrame = textFrame()
         if random.chance(0.15) { item.runaround = runaround() }
         return item
@@ -112,17 +112,20 @@ private struct RandomEditor {
 
     private mutating func pictureItem(_ id: String) -> PageItem {
         PageItem(id: id, frame: CGRect(x: length(0...600), y: length(0...800), width: length(40...240), height: length(40...240)),
-                 rotation: hasShapes && random.chance(0.4) ? angle() : 0, runaround: runaround(), content: .picture(picture()))
+                 rotation: .radians(hasShapes && random.chance(0.4) ? angle() : 0), runaround: runaround(),
+                 content: .picture(picture()))
     }
 
-    private mutating func textFrame() -> TextFrame {
-        TextFrame(columns: random.number(theme == .columns ? 1...8 : theme == .rightToLeft ? 2...4 : 1...3),
-                  gutter: random.pick([0, 6, 14, 30]),
-                  insets: random.pick([0, 0, 8, Edges(top: 4, left: 10, bottom: 12, right: 2)]))
+    private mutating func textFrame() -> PageItem.TextFrame {
+        var frame = PageItem.TextFrame(columns: random.number(theme == .columns ? 1...8 : theme == .rightToLeft ? 2...4 : 1...3),
+                                       gutter: random.pick([0, 6, 14, 30]),
+                                       insets: random.pick([0, 0, 8, Edges(top: 4, left: 10, bottom: 12, right: 2)]))
+        if hasShapes, random.chance(0.25) { frame.shape = random.chance(0.4) ? .ellipse : unitPath() }
+        return frame
     }
 
-    private mutating func picture() -> Picture {
-        guard hasShapes, theme != .runarounds || random.chance(0.5) else { return Picture(Artwork.photograph.image) }
+    private mutating func picture() -> PageItem.Picture {
+        guard hasShapes, theme != .runarounds || random.chance(0.5) else { return PageItem.Picture(Artwork.photograph.image) }
         let traced = random.pick(Artwork.cutOut.keys.sorted())
         let drawn = (0..<4).map { _ in (Artwork.photograph, outline()) }
         let (artwork, path): (Artwork, ClippingPath?) = random.pick([(.photograph, nil), (.photograph, .ellipse)] + drawn + [
@@ -130,11 +133,12 @@ private struct RandomEditor {
             (.discOnWhite, .nonWhiteAreas()), (.pearOnWhite, .nonWhiteAreas()),
             (Artwork.cutOut[traced]!, .alphaChannel()), (Artwork.onPaper[traced]!, .nonWhiteAreas()),
         ])
-        return Picture(artwork.image, scaling: random.pick(Picture.Scaling.allCases), clippingPath: path)
+        return PageItem.Picture(artwork.image, scaling: random.pick(PageItem.Picture.Scaling.allCases), clippingPath: path)
     }
 
     /// Any outline there is, most of which nobody would think of.
-    private mutating func outline() -> ClippingPath { .path(UnitPath.named[random.pick(UnitPath.named.keys.sorted())]!) }
+    private mutating func outline() -> ClippingPath { .path(unitPath()) }
+    private mutating func unitPath() -> UnitPath { UnitPath.named[random.pick(UnitPath.named.keys.sorted())]! }
 
     private mutating func runaround() -> Runaround {
         switch theme {
@@ -148,19 +152,19 @@ private struct RandomEditor {
                                              + (theme == .everything ? [.lines, .lines] : [])),
                              outset: random.chance(0.3) ? edges : Edges(random.pick([0, 5, 12, 25])),
                              side: random.pick([.both, .both] + Runaround.Side.allCases),
-                             flow: random.pick([.beside, .beside, .beside] + Runaround.Flow.allCases),
+                             behavior: random.pick([.beside, .beside, .beside] + Runaround.Behavior.allCases),
                              isInverted: random.chance(0.06), ignoresHoles: random.chance(0.6),
-                             minimumLineWidth: random.pick([24, 24, 0, 60]))
+                             minimumTextWidth: random.pick([24, 24, 0, 60]))
         case .quotes:
             return Runaround(random.pick([.lines, .lines, .lines, .lines, .lines, .box, .clippingPath]),
                              outset: random.chance(0.2) ? Edges(top: length(0...20), left: length(0...20)) : random.pick([0, 6, 14]),
                              side: random.pick([.both, .both, .both] + Runaround.Side.allCases),
-                             flow: random.pick([.beside, .beside, .beside, .beside] + Runaround.Flow.allCases),
-                             isInverted: random.chance(0.04), minimumLineWidth: random.pick([24, 24, 0, 60]))
+                             behavior: random.pick([.beside, .beside, .beside, .beside] + Runaround.Behavior.allCases),
+                             isInverted: random.chance(0.04), minimumTextWidth: random.pick([24, 24, 0, 60]))
         default:
             return Runaround(.box, outset: random.pick([0, 6, 12]),
                              side: random.pick([.both, .both, .both] + Runaround.Side.allCases),
-                             flow: random.pick([.beside, .beside, .beside, .beside] + Runaround.Flow.allCases))
+                             behavior: random.pick([.beside, .beside, .beside, .beside] + Runaround.Behavior.allCases))
         }
     }
 

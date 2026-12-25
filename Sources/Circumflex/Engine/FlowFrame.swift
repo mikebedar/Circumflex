@@ -4,7 +4,7 @@ import CoreGraphics
 struct FlowFrame: Equatable {
     let id: PageItem.ID
     let size: CGSize
-    let textFrame: TextFrame
+    let textFrame: PageItem.TextFrame
     let obstacles: [Obstacle]
 
     /// The frame's columns in the order a story fills them, which is the way its text is read.

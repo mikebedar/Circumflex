@@ -16,9 +16,8 @@ struct MovingAcceptance {
     /// Sixty with every theme. `CIRCUMFLEX_LONG=quotes` follows only the ones with that theme, and `CIRCUMFLEX_SEEDS=61-90` some
     /// that nobody has tried yet.
     private static let many: [(PageScript.Theme, UInt64)] = {
-        let seeds = (ProcessInfo.processInfo.environment["CIRCUMFLEX_SEEDS"] ?? "1-60").split(separator: "-").compactMap { UInt64($0) }
         let themes = PageScript.Theme.allCases, chosen = themes.filter { $0.rawValue == longing }
-        return (chosen.isEmpty ? themes : chosen).flatMap { theme in ((seeds.first ?? 1)...(seeds.last ?? 60)).map { (theme, $0) } }
+        return (chosen.isEmpty ? themes : chosen).flatMap { theme in seeds(1...60).map { (theme, $0) } }
     }()
 
     @Test("Whatever is done to a page, every rule holds after each step, and it's set just as if it had always been that way",
@@ -40,8 +39,8 @@ struct MovingAcceptance {
     // MARK: One setting at a time
 
     private static let around = Runaround(.clippingPath, outset: 8, ignoresHoles: false)
-    private static let ring = Picture(Artwork.ring.image, clippingPath: .alphaChannel())
-    private static let frame = TextFrame(columns: 2, insets: 6)
+    private static let ring = PageItem.Picture(Artwork.ring.image, clippingPath: .alphaChannel())
+    private static let frame = PageItem.TextFrame(columns: 2, insets: 6)
 
     /// Every setting there is, each changed by itself.
     private static let settings: [PageEdit] = {
@@ -53,12 +52,12 @@ struct MovingAcceptance {
             }
         }
         return each(around, { .runaround("picture", $0) }, [
-            { $0.shape = .box }, { $0.outset = 21 }, { $0.outset.left = 0 }, { $0.side = .left }, { $0.flow = .jumpOver },
-            { $0.isInverted = true }, { $0.ignoresHoles = true }, { $0.minimumLineWidth = 105 },
+            { $0.shape = .box }, { $0.outset = 21 }, { $0.outset.left = 0 }, { $0.side = .left }, { $0.behavior = .jumpOver },
+            { $0.isInverted = true }, { $0.ignoresHoles = true }, { $0.minimumTextWidth = 105 },
         ]) + each(ring, { .picture("picture", $0) }, [
             { $0.image = Artwork.pear.image }, { $0.scaling = .fill }, { $0.clippingPath = .ellipse }, { $0.clippingPath = nil },
-            { $0.clippingPath = .alphaChannel(.init(threshold: 0.9)) }, { $0.clippingPath = .alphaChannel(.init(noise: 0.3)) },
-            { $0.clippingPath = .alphaChannel(.init(smoothness: 0.05)) },
+            { $0.clippingPath = .alphaChannel(threshold: 0.9) }, { $0.clippingPath = .alphaChannel(noise: 0.3) },
+            { $0.clippingPath = .alphaChannel(smoothness: 0.05) },
         ]) + each(frame, { .divide("text", $0) }, [
             { $0.columns = 3 }, { $0.gutter = 30 }, { $0.insets.top = 20 },
         ]) + each(.standard, { .wrap("story", $0) }, [
@@ -72,8 +71,9 @@ struct MovingAcceptance {
     @Test("Any one setting can be changed by itself, and changed back, and the text follows", arguments: settings)
     func oneSetting(change: PageEdit) {
         let start: [PageEdit] = [
-            .add(.text("text", frame: CGRect(x: 40, y: 40, width: 420, height: 420))), .divide("text", Self.frame),
-            .add(.picture("picture", Self.ring, frame: CGRect(x: 50, y: 120, width: 270, height: 220), runaround: Self.around)),
+            .add(.text(id: "text", frame: CGRect(x: 40, y: 40, width: 420, height: 420))), .divide("text", Self.frame),
+            .add(PageItem(id: "picture", frame: CGRect(x: 50, y: 120, width: 270, height: 220), runaround: Self.around,
+                          content: .picture(Self.ring))),
             .write("story", Copy([.init(.justified, 130), .init(.english, 130, seed: 2)])), .place("story", in: ["text"]),
         ]
         follow(PageScript(start: start, steps: [[change], [.goBack(1)]]))
@@ -102,10 +102,10 @@ struct MovingAcceptance {
         var steps = texts.dropFirst().map { [PageEdit.write("story", Copy($0))] }
         steps.insert([.move("text", to: CGPoint(x: 33, y: -13))], at: 3)
         follow(PageScript(start: [
-            .add(.text("text", frame: CGRect(x: 16, y: 19, width: 317, height: 894),
+            .add(.text(id: "text", frame: CGRect(x: 16, y: 19, width: 317, height: 894),
                        insets: Edges(top: 4, left: 10, bottom: 12, right: 2))),
-            .add(.picture("picture", Picture(Artwork.photograph.image), frame: CGRect(x: 344, y: 400, width: 99, height: 117),
-                          runaround: Runaround(.box))),
+            .add(.picture(id: "picture", image: Artwork.photograph.image, frame: CGRect(x: 344, y: 400, width: 99, height: 117),
+                          runaround: Runaround(.box, outset: 0))),
             .place("story", in: ["text"]),
             .write("story", Copy(texts[0])),
         ], steps: steps))

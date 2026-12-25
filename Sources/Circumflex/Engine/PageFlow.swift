@@ -13,7 +13,7 @@ public struct PageFlow {
         return nil
     }
 
-    public subscript(story id: Story.ID) -> StoryFlow? { stories.first { $0.id == id } }
+    public subscript(story id: PageStory.ID) -> StoryFlow? { stories.first { $0.id == id } }
 
     /// An item as text goes around it: with the outline of its lines for a shape, if that's what it is.
     func followed(_ item: PageItem) -> PageItem {
@@ -25,7 +25,7 @@ public struct PageFlow {
 
 /// Where a story's text went, frame by frame.
 public struct StoryFlow: Identifiable {
-    public let id: Story.ID
+    public let id: PageStory.ID
     /// The frames in the story's chain that are on the page, in order, including any that no text reached.
     public let frames: [FrameFlow]
     /// The part of the text that there was no room for, or `nil` if it all fits.

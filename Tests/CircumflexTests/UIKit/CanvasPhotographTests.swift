@@ -10,7 +10,7 @@ import UIKit
 struct CanvasPhotographTests {
     /// A page with one photograph on it.
     private func page(_ image: UIImage, at frame: CGRect, size: CGSize = CGSize(width: 300, height: 400)) -> PageLayout {
-        PageLayout(size: size, items: [.picture("photograph", Picture(image, scaling: .stretch), frame: frame)])
+        PageLayout(size: size, items: [.picture(id: "photograph", image: image, frame: frame, scaling: .stretch)])
     }
 
     // MARK: The same to look at
@@ -139,7 +139,7 @@ struct CanvasPhotographTests {
         let drawing = UIImage.file(.shades(alpha: 0.4), as: .png)
         let images = [UIImage.file(.shades()), .file(.shades(CGColorSpace.genericGrayGamma2_2)), drawing]
         let items = images.enumerated().map { index, image in
-            PageItem.picture("\(index)", Picture(image), frame: CGRect(x: 20, y: 130 * index + 10, width: 160, height: 120))
+            PageItem.picture(id: "\(index)", image: image, frame: CGRect(x: 20, y: 130 * index + 10, width: 160, height: 120))
         }
         let sample = CanvasSample(PageLayout(size: CGSize(width: 200, height: 400), items: items))
         /// The pictures that are left as they are. It's enough if a view that they're in says so.
@@ -151,8 +151,8 @@ struct CanvasPhotographTests {
             }
         }
         #expect(kept() == [0, 1])
-        sample.canvas.page["0"]?.content = .picture(Picture(drawing))
-        sample.canvas.page["2"]?.content = .picture(Picture(images[0]))
+        sample.canvas.page["0"]?.content = .picture(PageItem.Picture(drawing))
+        sample.canvas.page["2"]?.content = .picture(PageItem.Picture(images[0]))
         #expect(kept() == [1, 2])
     }
 
@@ -179,7 +179,7 @@ struct CanvasPhotographTests {
     func thirty() async {
         let file = UIImage.file(.shades(CGColorSpace.sRGB, width: 1200, height: 900))
         let sample = ScrollSample(PageLayout(size: CGSize(width: 1200, height: 1600), items: (0..<30).map { index in
-            .picture("\(index)", Picture(UIImage(cgImage: file.cgImage!)),
+            .picture(id: "\(index)", image: UIImage(cgImage: file.cgImage!),
                      frame: CGRect(x: index % 5 * 240, y: index / 5 * 266, width: 228, height: 171))
         }))
         /// What there is of each that's there, in bytes.
@@ -216,7 +216,8 @@ struct CanvasPhotographTests {
     private func column(_ watches: [Watch], every distance: Int) -> ScrollSample {
         let size = CGSize(width: 300, height: distance * watches.count)
         return ScrollSample(PageLayout(size: size, items: watches.enumerated().map { index, watch in
-            .picture("\(index)", Picture(watch.image()), frame: CGRect(x: 20, y: distance * index + 20, width: 240, height: 180))
+            .picture(id: "\(index)", image: watch.image(),
+                     frame: CGRect(x: 20, y: distance * index + 20, width: 240, height: 180))
         }))
     }
 
@@ -249,9 +250,9 @@ struct CanvasPhotographTests {
         for watch in others { watch.close() }
         // The others are further down, but they come first, so this one has to wait until they're made.
         let sample = ScrollSample(PageLayout(size: CGSize(width: 300, height: 2000), items: [
-            .picture("0", Picture(others[0].image()), frame: frame.offsetBy(dx: 0, dy: 400)),
-            .picture("1", Picture(others[1].image()), frame: frame.offsetBy(dx: 0, dy: 550)),
-            .picture("early", Picture(Watch().image()), frame: frame),
+            .picture(id: "0", image: others[0].image(), frame: frame.offsetBy(dx: 0, dy: 400)),
+            .picture(id: "1", image: others[1].image(), frame: frame.offsetBy(dx: 0, dy: 550)),
+            .picture(id: "early", image: Watch().image(), frame: frame),
         ]))
         await sample.wait { others.allSatisfy(\.wasRead) }
         for offset in stride(from: CGFloat(0), through: 120, by: 4) {
@@ -318,7 +319,7 @@ struct CanvasPhotographTests {
                                        size: CGSize(width: 300, height: 1200)))
         #expect(sample.canvas.image(of: "photograph") == nil)
         await sample.wait { watch.wasRead }
-        sample.canvas.page["photograph"]?.content = .picture(Picture(other))
+        sample.canvas.page["photograph"]?.content = .picture(PageItem.Picture(other))
         sample.show()
         #expect(sample.canvas.image(of: "photograph") === other)
         watch.open()

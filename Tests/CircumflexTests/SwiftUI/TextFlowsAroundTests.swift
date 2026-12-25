@@ -6,7 +6,7 @@ import UIKit
 /// What text runs around is painted red, and then looked for in the picture SwiftUI makes of it. So it's SwiftUI that says where
 /// everything is, and the text has to agree.
 @Suite("Text running around a SwiftUI view") @MainActor
-struct TextRunaroundTests {
+struct TextFlowsAroundTests {
     @Test("Text keeps to the outline you see, whatever its shape and whatever is done to the view",
           arguments: Thing.allCases, Change.allCases)
     func follows(_ thing: Thing, _ change: Change) throws {
@@ -57,7 +57,7 @@ struct TextRunaroundTests {
                 ZStack(alignment: .topLeading) {
                     TextFlowFrame()
                     Color.clear.frame(width: 500, height: 200)
-                        .textRunaround(Bar(width: isOutset ? 60 : bar.width), outset: Edges(isOutset ? bar.width - 60 : 0))
+                        .textFlowsAround(Bar(width: isOutset ? 60 : bar.width), outset: Edges(isOutset ? bar.width - 60 : 0))
                     AnimatedNumber(number: bar.width) { bar.shown = $0 }
                 }
             }
@@ -95,7 +95,7 @@ struct TextRunaroundTests {
     @Test("A shape's distances go with it when the view is turned over", arguments: [false, true])
     func unevenDistances(isFlipped: Bool) throws {
         let flow = try Stage.flow {
-            Color.red.frame(width: 100, height: 100).textRunaround(outset: Edges(top: 0, left: 60, bottom: 0, right: 5))
+            Color.red.frame(width: 100, height: 100).textFlowsAround(outset: Edges(top: 0, left: 60, bottom: 0, right: 5))
                 .scaleEffect(x: isFlipped ? -1 : 1)
         }
         let beside = flow.lines.filter { $0.rect.minY > 150 && $0.rect.maxY < 250 }
@@ -107,7 +107,7 @@ struct TextRunaroundTests {
     @Test("A text frame can be inside a view that text runs around")
     func nested() throws {
         let flow = try Stage.flow {
-            VStack { TextFlowFrame().frame(width: 80, height: 40) }.textRunaround(outset: 0)
+            VStack { TextFlowFrame().frame(width: 80, height: 40) }.textFlowsAround(outset: 0)
         }
         #expect(flow.frames.count == 2)
     }
@@ -121,21 +121,24 @@ struct TextRunaroundTests {
     /// An app can show what it hears about the text. If no page were equal to the one before, that would go on for ever.
     @Test("Things that aren't anywhere, or that aren't numbers, don't have the text reported again and again")
     func settles() async {
-        let odd = CGFloat.nan, circle = Color.clear.textRunaround(Circle()), quote = Text("Words").textRunaround(.lines)
-        var things: [(name: String, view: AnyView)] = Nonsense.allCases.map { ("\($0)", AnyView(Color.clear.textRunaround($0))) }
+        let odd = CGFloat.nan, circle = Color.clear.textFlowsAround(Circle()), quote = Text("Words").textFlowsAround(.lines)
+        var things: [(name: String, view: AnyView)] = Nonsense.allCases.map {
+            ("\($0)", AnyView(Color.clear.textFlowsAround($0)))
+        }
         things += [
             ("no size", AnyView(circle.scaleEffect(0))), ("offset", AnyView(circle.offset(x: odd, y: .infinity))),
             ("scale", AnyView(circle.scaleEffect(odd))), ("angle", AnyView(circle.rotationEffect(.radians(odd)))),
-            ("distance", AnyView(Color.clear.textRunaround(outset: Edges(odd)))),
-            ("line width", AnyView(Color.clear.textRunaround(minimumLineWidth: odd))),
+            ("distance", AnyView(Color.clear.textFlowsAround(outset: Edges(odd)))),
+            ("line width", AnyView(Color.clear.textFlowsAround(minimumTextWidth: odd))),
+            ("frame's shape", AnyView(TextFlowFrame(shape: Nonsense.notANumber))),
             ("frame's offset", AnyView(TextFlowFrame().offset(x: odd))),
             ("frame's angle", AnyView(TextFlowFrame().rotationEffect(.radians(odd)))),
             ("gutter", AnyView(TextFlowFrame(columns: 2, gutter: odd))),
             ("line spacing", AnyView(EmptyView())),
             ("quote's offset", AnyView(quote.offset(x: odd))), ("quote's scale", AnyView(quote.scaleEffect(0))),
-            ("words' offset", AnyView(Text("Words").offset(x: odd).textRunaround(.lines))),
-            ("words' angle", AnyView(Text("Words").rotationEffect(.radians(odd)).textRunaround(.lines))),
-            ("quote's distance", AnyView(Text("Words").textRunaround(.lines, outset: Edges(odd)))),
+            ("words' offset", AnyView(Text("Words").offset(x: odd).textFlowsAround(.lines))),
+            ("words' angle", AnyView(Text("Words").rotationEffect(.radians(odd)).textFlowsAround(.lines))),
+            ("quote's distance", AnyView(Text("Words").textFlowsAround(.lines, outset: Edges(odd)))),
         ]
         for thing in things {
             let listener = Listener()
@@ -201,7 +204,7 @@ struct TextRunaroundTests {
                       ignoresHoles: Bool = true) throws -> StoryFlow {
         try Stage.flow {
             Color.red.frame(width: size, height: size)
-                .textRunaround(shape, outset: 4, isInverted: isInverted, ignoresHoles: ignoresHoles)
+                .textFlowsAround(shape, outset: 4, isInverted: isInverted, ignoresHoles: ignoresHoles)
         }
     }
 
@@ -223,20 +226,6 @@ private extension CGRect {
     }
 }
 
-enum Nonsense: String, CaseIterable, Shape {
-    case empty, line, notANumber, infinite, enormous
-
-    nonisolated func path(in rect: CGRect) -> Path {
-        switch self {
-        case .empty: Path()
-        case .line: Path { $0.addLines([.zero, CGPoint(x: 100, y: 0)]) }
-        case .notANumber: Path { $0.addLines([.zero, CGPoint(x: CGFloat.nan, y: 40), CGPoint(x: 100, y: 100)]) }
-        case .infinite: Path(CGRect.infinite)
-        case .enormous: Path(ellipseIn: CGRect(x: -1e12, y: -1e12, width: 2e12, height: 2e12))
-        }
-    }
-}
-
 @Observable @MainActor private final class Listener {
     var reports = 0
 }
@@ -255,36 +244,6 @@ enum Nonsense: String, CaseIterable, Shape {
     }
 }
 
-/// As wide as an app says, which can change in an animation.
-private struct Bar: Shape {
-    var width: CGFloat
-    var animatableData: CGFloat { get { width } set { width = newValue } }
-
-    func path(in rect: CGRect) -> Path { Path(CGRect(x: 0, y: 0, width: width, height: rect.height)) }
-}
-
-/// Tells what a number is on every frame of an animation.
-private struct AnimatedNumber: View, Animatable {
-    var number: CGFloat
-    let action: (CGFloat) -> Void
-    nonisolated var animatableData: CGFloat { get { number } set { number = newValue } }
-
-    var body: some View { Color.clear.onChange(of: number, initial: true) { action(number) } }
-}
-
-@Observable @MainActor private final class Growth {
-    var width: CGFloat = 60
-    /// Where the text went and how wide the shape was, for every frame that has been drawn.
-    @ObservationIgnored private(set) var frames: [(flow: StoryFlow, shown: CGFloat)] = []
-    @ObservationIgnored var shown: CGFloat = 0 { didSet { note() } }
-    @ObservationIgnored var flow: StoryFlow? { didSet { note() } }
-
-    /// Both are told in the same update, but there's no saying which comes first.
-    private func note() {
-        DispatchQueue.main.async { if let flow = self.flow { self.frames.append((flow, self.shown)) } }
-    }
-}
-
 /// A view that's moved, turned, scaled and made wider all at once.
 private struct MovingPage: View {
     let movement: Movement
@@ -295,7 +254,7 @@ private struct MovingPage: View {
             ZStack {
                 TextFlowFrame()
                 Color.red.frame(width: hasMoved ? 180 : 90, height: 60)
-                    .textRunaround(outset: 0)
+                    .textFlowsAround(outset: 0)
                     .anchorPreference(key: Corners.self, value: Corners.all) { $0 }
                     .rotationEffect(.degrees(hasMoved ? 140 : 0))
                     .scaleEffect(hasMoved ? 1.4 : 0.7)

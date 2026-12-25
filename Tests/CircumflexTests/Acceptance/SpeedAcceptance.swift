@@ -10,13 +10,15 @@ struct SpeedAcceptance {
     func drag(_ thing: String) {
         let composer = PageComposer(), text = Copy.english(3000, paragraphs: 30).text, quote = Copy.english(60, seed: 2).text
         let ampersand = ClippingPath.path(UnitPath.named["letters(\"&\")"]!)
-        let picture = Picture(Artwork.photograph.image, scaling: .stretch, clippingPath: ampersand)
+        let picture = PageItem.Picture(Artwork.photograph.image, scaling: .stretch, clippingPath: ampersand)
         func page(_ step: Int) -> PageLayout {
             let frame = CGRect(x: 40 + 9 * CGFloat(step), y: 60 + 13 * CGFloat(step), width: 260, height: 300)
-            let item = thing == "a quote" ? PageItem.text("thing", frame: frame, runaround: Runaround(.lines, outset: 10))
-                : .picture("thing", picture, frame: frame, runaround: Runaround(.clippingPath, outset: 10))
-            var page = PageLayout.filled(with: text, width: 1000, height: 2900, TextFrame(columns: 8), under: [item])
-            if thing == "a quote" { page.stories.append(Story("quote", text: quote, frames: ["thing"], wrapping: .balanced)) }
+            let item = thing == "a quote" ? PageItem.text(id: "thing", frame: frame, runaround: Runaround(.lines, outset: 10))
+                : PageItem(id: "thing", frame: frame, runaround: Runaround(.clippingPath, outset: 10), content: .picture(picture))
+            var page = PageLayout.filled(with: text, width: 1000, height: 2900, PageItem.TextFrame(columns: 8), under: [item])
+            if thing == "a quote" {
+            page.stories.append(PageStory(id: "quote", text: quote, frames: ["thing"], wrapping: .balanced))
+        }
             return page
         }
         func seconds(_ body: () -> Void) -> Double {

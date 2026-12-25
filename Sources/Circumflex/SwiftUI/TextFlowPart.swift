@@ -18,12 +18,14 @@ struct TextFlowPart {
 
     /// A place for text, as the app describes it.
     struct Frame {
-        let textFrame: TextFrame
+        let textFrame: PageItem.TextFrame
+        /// The shape its text fills, or `nil` if that's its box.
+        var shape: AnyShape?
         let order: Int
         let direction: LayoutDirection
         let memory: FrameMemory
-        /// What the memory's ``FrameMemory/extra`` was when the frame was laid out.
-        let extra: CGFloat?
+        /// What the frame went by when it was laid out.
+        let rule: FrameHeights.Rule
     }
 
     /// What text keeps clear of.
@@ -64,15 +66,22 @@ extension TextFlowPart.Outline {
         case .box, .lines:
             return isSlanted ? CGPath(rect: box, transform: nil) : nil
         case .shape(let shape):
-            let path = shape.path(in: box).cgPath
-            guard shape.layoutDirectionBehavior == .mirrors(in: direction) else { return path }
-            var mirror = CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: size.width, ty: 0)
-            return path.copy(using: &mirror)
+            return shape.outline(in: size, direction)
         case .picture(let image, let tracing):
-            let rect = Picture(image).imageRect(in: size)
+            let rect = PageItem.Picture(image).imageRect(in: size)
             var place = CGAffineTransform(a: rect.width, b: 0, c: 0, d: rect.height, tx: rect.minX, ty: rect.minY)
             return contours.outline(tracing, of: image).copy(using: &place)
         }
+    }
+}
+
+extension AnyShape {
+    /// The outline as it's drawn in a view of this size.
+    func outline(in size: CGSize, _ direction: LayoutDirection) -> CGPath {
+        let path = path(in: CGRect(origin: .zero, size: size)).cgPath
+        guard layoutDirectionBehavior == .mirrors(in: direction) else { return path }
+        var mirror = CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: size.width, ty: 0)
+        return path.copy(using: &mirror) ?? path
     }
 }
 

@@ -64,16 +64,16 @@ final class Proofreader {
 
     /// Lines may be out by this much through rounding.
     private let rounding: CGFloat = 0.05
-    private var manuscripts: [Story.ID: (story: Story, manuscript: Manuscript)] = [:]
+    private var manuscripts: [PageStory.ID: (story: PageStory, manuscript: Manuscript)] = [:]
     private var outlines: [PageItem.ID: (item: PageItem, block: Block?, least: KeepOut.Outline, most: KeepOut.Outline)] = [:]
     private var blocks: [PageItem.ID: Block] = [:]
     private var columns: [Column] = []
-    private var manuscript = Manuscript(Story(text: NSAttributedString(), frames: []))
+    private var manuscript = Manuscript(PageStory(text: NSAttributedString(), frames: []))
     private var problems: [Problem] = []
 
     func problems(in flow: PageFlow, on page: PageLayout) -> [Problem] {
         problems = []
-        var stories: [Story] = [], taken: Set<PageItem.ID> = []
+        var stories: [PageStory] = [], taken: Set<PageItem.ID> = []
         for story in page.stories where !stories.contains(where: { $0.id == story.id }) { stories.append(story) }
         guard flow.stories.map(\.id) == stories.map(\.id) else {
             report(.wrongFrames, "the page has stories \(stories.map(\.id)) and the flow has \(flow.stories.map(\.id))")
@@ -91,7 +91,7 @@ final class Proofreader {
         return problems
     }
 
-    private func manuscript(of story: Story) -> Manuscript {
+    private func manuscript(of story: PageStory) -> Manuscript {
         if let known = manuscripts[story.id], known.story.text == story.text, known.story.wrapping == story.wrapping {
             return known.manuscript
         }
@@ -136,14 +136,14 @@ final class Proofreader {
 
     // MARK: A story
 
-    private func read(_ set: StoryFlow, of story: Story, on page: PageLayout) {
+    private func read(_ set: StoryFlow, of story: PageStory, on page: PageLayout) {
         manuscript = manuscript(of: story)
         columns = []
         var lines: [(column: Int, line: LineFlow)] = []
         for frame in set.frames {
             guard let index = page.items.firstIndex(where: { $0.id == frame.id }),
                   let textFrame = page.items[index].textFrame else { continue }
-            let item = page.items[index], front = page.items[(index + 1)...]
+            let item = page.items[index], front = page.items[(index + 1)...] + item.edge
             let across = Self.columnRects(textFrame, in: item.frame.standardized.size)
             let rects = manuscript.isRightToLeft ? across.reversed() : across
             guard frame.columns.count == rects.count, zip(frame.columns, rects).allSatisfy({ $0.rect.isClose(to: $1) }) else {
@@ -186,7 +186,7 @@ final class Proofreader {
     private func outlines(of item: PageItem) -> (least: KeepOut.Outline, most: KeepOut.Outline) {
         var still = item
         still.frame.origin = .zero
-        still.rotation = 0
+        still.radians = 0
         let block = blocks[item.id]
         if let known = outlines[item.id], known.item == still, known.block == block { return (known.least, known.most) }
         let (least, most) = (KeepOut.Outline(of: still, block, bound: .least), KeepOut.Outline(of: still, block, bound: .most))
@@ -194,8 +194,9 @@ final class Proofreader {
         return (least, most)
     }
 
-    /// From left to right, worked out from what the documentation says about columns, gutters and insets.
-    static func columnRects(_ frame: TextFrame, in size: CGSize) -> [CGRect] {
+    /// From left to right, worked out from what the documentation says about columns, gutters and insets. The columns of a frame
+    /// with a shape are cut out of it, which is up to the shape.
+    static func columnRects(_ frame: PageItem.TextFrame, in size: CGSize) -> [CGRect] {
         let width = max(0, size.width - frame.insets.left - frame.insets.right)
         let height = max(0, size.height - frame.insets.top - frame.insets.bottom)
         let each = max(0, (width - CGFloat(frame.columns - 1) * frame.gutter) / CGFloat(frame.columns))
@@ -636,7 +637,7 @@ final class Proofreader {
         for keepOut in bound == .least ? column.least : column.most {
             let spans = keepOut.blocked(bound == .least ? band.inset(by: rounding) : band, across: across, head: column.rect.minY,
                                         foot: column.rect.maxY)
-            if !spans.isEmpty { blocked += spans; narrowest.append(keepOut.runaround.minimumLineWidth) }
+            if !spans.isEmpty { blocked += spans; narrowest.append(keepOut.runaround.minimumTextWidth) }
         }
         let usable = max(0.01, blocked.isEmpty ? 0 : bound == .least ? narrowest.min()! - 0.5 : narrowest.max()! + 0.5)
         var gaps = blocked.merged().gaps(in: measure.reach).filter { $0.width >= usable }
@@ -695,6 +696,17 @@ final class Proofreader {
     }
 
     private func name(_ line: LineFlow) -> String { quote(line.range) }
+}
+
+extension PageItem {
+    /// The outline of a text frame's shape, as something in front of it that keeps its text in. The text stays as far from it as
+    /// the frame's insets say.
+    var edge: [PageItem] {
+        guard let textFrame, textFrame.shape != .rectangle else { return [] }
+        let runaround = Runaround(.contour(.path(textFrame.shape)), outset: textFrame.insets, isInverted: true,
+                                  ignoresHoles: false)
+        return [PageItem(id: "the shape of \(id)", frame: frame, rotation: rotation, runaround: runaround, content: content)]
+    }
 }
 
 private extension ClosedRange<CGFloat> {

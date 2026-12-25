@@ -4,7 +4,7 @@ import UIKit
 ///
 /// The text fills the first frame's columns, then the second frame's, and so on. Whatever doesn't fit in the last one is
 /// overset: it's kept, but it doesn't show until there's room for it.
-public struct Story: Identifiable, Equatable, Sendable {
+public struct PageStory: Identifiable, Equatable, Sendable {
     public typealias ID = String
 
     public let id: ID
@@ -21,7 +21,7 @@ public struct Story: Identifiable, Equatable, Sendable {
 
     private var frozen: Frozen
 
-    public init(_ id: ID = UUID().uuidString, text: NSAttributedString, frames: [PageItem.ID],
+    public init(id: ID = UUID().uuidString, text: NSAttributedString, frames: [PageItem.ID],
                 wrapping: TextWrapping = .standard) {
         self.id = id
         self.frames = frames
@@ -30,7 +30,7 @@ public struct Story: Identifiable, Equatable, Sendable {
     }
 
     /// Whether it has the same text as another story, set the same way, wherever that goes.
-    func isSet(like other: Story?) -> Bool { frozen == other?.frozen && wrapping == other?.wrapping }
+    func isSet(like other: PageStory?) -> Bool { frozen == other?.frozen && wrapping == other?.wrapping }
 
     /// An immutable copy, which is what makes it safe to share.
     private struct Frozen: Equatable, @unchecked Sendable {

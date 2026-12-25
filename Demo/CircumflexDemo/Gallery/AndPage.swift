@@ -5,18 +5,19 @@ import UIKit
 enum AndPage {
     static let paper = UIImage.plain(UIColor(red: 0.975, green: 0.958, blue: 0.925, alpha: 1))
     static let layout = PageLayout(size: CGSize(width: 638, height: 850), items: [
-        .text("title", frame: CGRect(x: 58, y: 64, width: 522, height: 52)),
-        .text("essay", frame: CGRect(x: 60, y: 144, width: 518, height: 596), columns: 2, gutter: 24),
+        .text(id: "title", frame: CGRect(x: 58, y: 64, width: 522, height: 52)),
+        .text(id: "essay", frame: CGRect(x: 60, y: 144, width: 518, height: 596), columns: 2, gutter: 24),
         // It lies across both columns, and each of them follows its own side.
-        .picture("ampersand", ampersand.picture, frame: ampersand.frame(at: CGPoint(x: 156, y: 293), height: 335),
-                 runaround: Runaround(.contour(ampersand.outline), outset: 12.5, side: .largest, minimumLineWidth: 66)),
-        .text("folio", frame: CGRect(x: 58, y: 792, width: 522, height: 16)),
+        PageItem(id: "ampersand", frame: ampersand.frame(at: CGPoint(x: 156, y: 293), height: 335),
+                 runaround: Runaround(.contour(ampersand.outline), outset: 12.5, side: .largest, minimumTextWidth: 66),
+                 content: .picture(ampersand.picture)),
+        .text(id: "folio", frame: CGRect(x: 58, y: 792, width: 522, height: 16)),
     ], stories: [
-        Story("title", text: .styled("The twenty-seventh letter", Typeface.italic(41), leading: 48, alignment: .center)
+        PageStory(id: "title", text: .styled("The twenty-seventh letter", Typeface.italic(41), leading: 48, alignment: .center)
             .tightened(at: 0, by: 3), frames: ["title"]),
-        Story("essay", text: .body(essay, size: 11.2, leading: 14.8), frames: ["essay"], wrapping: .bookish),
-        Story("folio", text: .styled("27", Typeface.serif(11), leading: 14, color: vermilion, alignment: .center),
-              frames: ["folio"]),
+        PageStory(id: "essay", text: .body(essay, size: 11.2, leading: 14.8), frames: ["essay"], wrapping: .bookish),
+        PageStory(id: "folio", text: .styled("27", Typeface.serif(11), leading: 14, color: vermilion, alignment: .center),
+                  frames: ["folio"]),
     ])
 
     private static let vermilion = UIColor(red: 0.80, green: 0.19, blue: 0.12, alpha: 1)

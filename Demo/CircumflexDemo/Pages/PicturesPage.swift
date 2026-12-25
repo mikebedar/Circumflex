@@ -6,27 +6,27 @@ enum PicturesPage {
     static let layout = PageLayout(size: CGSize(width: 638, height: 850), items: [
         .filled("rule", .ink, frame: CGRect(x: 42, y: 90, width: 554, height: 0.5)),
         .filled("shelf", .tint, frame: CGRect(x: 42, y: 552, width: 554, height: 256)),
-        .text("title", frame: CGRect(x: 42, y: 40, width: 554, height: 44)),
-        .text("block", frame: CGRect(x: 42, y: 106, width: 554, height: 420), columns: 2, gutter: 16),
-        .text("label 1", frame: CGRect(x: 42, y: 784, width: 174, height: 12)),
-        .text("label 2", frame: CGRect(x: 232, y: 784, width: 174, height: 12)),
-        .text("label 3", frame: CGRect(x: 422, y: 784, width: 174, height: 12)),
-        .picture("pear", Picture(Pear.image, clippingPath: .alphaChannel()),
-                 frame: CGRect(x: 59, y: 570, width: 140, height: 200), runaround: runaround),
-        .picture("jar", Picture(Amphora.onWhite, clippingPath: .nonWhiteAreas()),
-                 frame: CGRect(x: 254, y: 570, width: 129, height: 200), runaround: runaround),
-        .picture("photograph", Picture(JarOnShelf.image), frame: CGRect(x: 440, y: 570, width: 137, height: 200),
+        .text(id: "title", frame: CGRect(x: 42, y: 40, width: 554, height: 44)),
+        .text(id: "block", frame: CGRect(x: 42, y: 106, width: 554, height: 420), columns: 2, gutter: 16),
+        .text(id: "label 1", frame: CGRect(x: 42, y: 784, width: 174, height: 12)),
+        .text(id: "label 2", frame: CGRect(x: 232, y: 784, width: 174, height: 12)),
+        .text(id: "label 3", frame: CGRect(x: 422, y: 784, width: 174, height: 12)),
+        .picture(id: "pear", image: Pear.image, frame: CGRect(x: 59, y: 570, width: 140, height: 200),
+                 clippingPath: .alphaChannel(), runaround: runaround),
+        .picture(id: "jar", image: Amphora.onWhite, frame: CGRect(x: 254, y: 570, width: 129, height: 200),
+                 clippingPath: .nonWhiteAreas(), runaround: runaround),
+        .picture(id: "photograph", image: JarOnShelf.image, frame: CGRect(x: 440, y: 570, width: 137, height: 200),
                  runaround: runaround),
     ], stories: [
-        Story("title", text: .styled("Put one in the middle", Typeface.display(38), leading: 42), frames: ["title"]),
-        Story("story", text: .body(story, size: 12, leading: 15), frames: ["block"], wrapping: .bookish),
-        Story("label 1", text: .label("On nothing", alignment: .center), frames: ["label 1"]),
-        Story("label 2", text: .label("On white", alignment: .center), frames: ["label 2"]),
-        Story("label 3", text: .label("Not cut out yet", alignment: .center), frames: ["label 3"]),
+        PageStory(id: "title", text: .styled("Put one in the middle", Typeface.display(38), leading: 42), frames: ["title"]),
+        PageStory(id: "story", text: .body(story, size: 12, leading: 15), frames: ["block"], wrapping: .bookish),
+        PageStory(id: "label 1", text: .label("On nothing", alignment: .center), frames: ["label 1"]),
+        PageStory(id: "label 2", text: .label("On white", alignment: .center), frames: ["label 2"]),
+        PageStory(id: "label 3", text: .label("Not cut out yet", alignment: .center), frames: ["label 3"]),
     ])
 
     /// Gaps with room for only one word are left empty.
-    private static let runaround = Runaround(.clippingPath, outset: 11, minimumLineWidth: 44)
+    private static let runaround = Runaround(.clippingPath, outset: 11, minimumTextWidth: 44)
 
     private static let story = """
         There’s a block of text here, and under it three pictures. The thing to do is to put one in the middle of the other. \

@@ -131,7 +131,7 @@ extension LayoutCanvasView {
     /// Which way a handle goes: an angle clockwise from the top of the screen.
     func direction(of handle: Handle) -> CGFloat? {
         let way = handle == .turn ? CGVector(dx: 1, dy: 0) : handle.edges
-        return handles.map { atan2(way.dx, -way.dy) + $0.item.rotation }
+        return handles.map { atan2(way.dx, -way.dy) + $0.item.radians }
     }
 
     /// Handles can stick out of the view, and can still be taken hold of there.

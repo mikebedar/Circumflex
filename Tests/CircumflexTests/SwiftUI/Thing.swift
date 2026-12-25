@@ -12,7 +12,7 @@ enum Thing: String, CaseIterable {
 
     @MainActor @ViewBuilder var view: some View {
         switch self {
-        case .box: Color.red.frame(width: 140, height: 90).textRunaround(outset: Edges(Self.outset))
+        case .box: Color.red.frame(width: 140, height: 90).textFlowsAround(outset: Edges(Self.outset))
         case .circle: shape(Circle())
         case .rounded: shape(RoundedRectangle(cornerRadius: 36))
         case .arrow: shape(Drawing { box in
@@ -50,12 +50,12 @@ enum Thing: String, CaseIterable {
         // SwiftUI doesn't draw a shape in a view with no size, so this one is painted beside it.
         case .sizeless:
             Color.clear.frame(width: 0, height: 0)
-                .textRunaround(Drawing { Path(ellipseIn: CGRect(x: $0.midX - 40, y: $0.midY - 50, width: 120, height: 80)) },
-                               outset: Edges(Self.outset))
+                .textFlowsAround(Drawing { Path(ellipseIn: CGRect(x: $0.midX - 40, y: $0.midY - 50, width: 120, height: 80)) },
+                                 outset: Edges(Self.outset))
                 .overlay { Ellipse().fill(.red).frame(width: 120, height: 80).offset(x: 20, y: -10) }
         case .picture:
             Image(uiImage: Self.jug).resizable().scaledToFit().frame(width: 200, height: 130)
-                .textRunaround(outlineOf: Self.jug, outset: Edges(Self.outset), ignoresHoles: false)
+                .textFlowsAround(outlineOf: Self.jug, outset: Edges(Self.outset), ignoresHoles: false)
         case .centered: Self.centeredText.following()
         case .atStart: Text(Self.quote()).frame(width: 140, alignment: .leading).following()
         case .atEnd: Text(Self.quote()).multilineTextAlignment(.trailing).frame(width: 140, alignment: .trailing).following()
@@ -96,7 +96,7 @@ enum Thing: String, CaseIterable {
     }
 
     @MainActor private func shape(_ shape: some Shape) -> some View {
-        shape.fill(.red).frame(width: 140, height: 90).textRunaround(shape, outset: Edges(Self.outset), ignoresHoles: false)
+        shape.fill(.red).frame(width: 140, height: 90).textFlowsAround(shape, outset: Edges(Self.outset), ignoresHoles: false)
     }
 
     /// Not the same on both sides, and not as wide as the view it's shown in.
@@ -147,7 +147,7 @@ extension View {
 }
 
 extension View {
-    func following() -> some View { textRunaround(.lines, outset: Edges(Thing.outset)) }
+    func following() -> some View { textFlowsAround(.lines, outset: Edges(Thing.outset)) }
 }
 
 extension Photograph {

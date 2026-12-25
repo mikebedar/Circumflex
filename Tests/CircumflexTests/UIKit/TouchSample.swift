@@ -26,7 +26,7 @@ struct TouchSample: RandomNumberGenerator {
         let size = CGSize(width: number(sides), height: number(sides))
         let center = point(in: CGRect(x: 100, y: 100, width: 400, height: 600))
         let frame = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
-        return .picture(id, Picture(UIImage()), frame: frame, rotation: number(-.pi ... .pi))
+        return .picture(id: id, image: UIImage(), frame: frame, rotation: .radians(number(-.pi ... .pi)))
     }
 
     static let pageSize = CGSize(width: 600, height: 800)
@@ -36,9 +36,8 @@ extension PageItem {
     /// Where a place in the box is on the page, worked out with sines and cosines rather than the package's transforms. The
     /// box runs from -1 to 1 each way.
     func place(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-        let across = x * frame.width / 2, down = y * frame.height / 2
-        return CGPoint(x: frame.midX + across * cos(rotation) - down * sin(rotation),
-                       y: frame.midY + across * sin(rotation) + down * cos(rotation))
+        let across = x * frame.width / 2, down = y * frame.height / 2, c = cos(radians), s = sin(radians)
+        return CGPoint(x: frame.midX + across * c - down * s, y: frame.midY + across * s + down * c)
     }
 }
 

@@ -24,7 +24,7 @@ struct HoldTests {
                 let now = hold.item
                 #expect(distance(now.place(-x, -y), item.place(-x, -y)) < 0.01, "seed \(seed)")
                 #expect(now.frame.width >= Hold.smallest && now.frame.height >= Hold.smallest, "seed \(seed)")
-                #expect(now.rotation == item.rotation, "seed \(seed)")
+                #expect(now.radians == item.radians, "seed \(seed)")
                 if x == 0 { #expect(abs(now.frame.width - item.frame.width) < 0.01, "seed \(seed)") }
                 if y == 0 { #expect(abs(now.frame.height - item.frame.height) < 0.01, "seed \(seed)") }
             }
@@ -43,7 +43,7 @@ struct HoldTests {
             hold.move([CGPoint(x: finger.x + offset.dx, y: finger.y + offset.dy)])
             let moved = CGVector(dx: hold.item.place(x, y).x - start.x, dy: hold.item.place(x, y).y - start.y)
             // Along each side of the box that the handle moves, it has gone as far as the finger has.
-            let across = CGVector(dx: cos(item.rotation), dy: sin(item.rotation)), down = CGVector(dx: -across.dy, dy: across.dx)
+            let across = CGVector(dx: cos(item.radians), dy: sin(item.radians)), down = CGVector(dx: -across.dy, dy: across.dx)
             for (edge, side) in [(x, across), (y, down)] {
                 let wanted = edge == 0 ? 0 : offset.dx * side.dx + offset.dy * side.dy
                 #expect(abs(moved.dx * side.dx + moved.dy * side.dy - wanted) < 0.01, "seed \(seed)")
@@ -53,7 +53,7 @@ struct HoldTests {
 
     @Test("A box that's already smaller than the smallest isn't made to grow")
     func small() {
-        let rule = PageItem.picture("rule", Picture(UIImage()), frame: CGRect(x: 100, y: 100, width: 300, height: 1))
+        let rule = PageItem.picture(id: "rule", image: UIImage(), frame: CGRect(x: 100, y: 100, width: 300, height: 1))
         var hold = hold(rule, by: .handle(.bottomRight), CGPoint(x: 400, y: 101))
         hold.move([CGPoint(x: 350, y: 101)])
         #expect(abs(hold.item.frame.height - 1) < 0.001)
@@ -71,15 +71,15 @@ struct HoldTests {
             }
             var hold = hold(item, by: .handle(.turn), finger(from))
             for degree in -400...400 {
-                let turn = CGFloat(degree) * .pi / 180 / 2.03, wanted = item.rotation + turn
+                let turn = CGFloat(degree) * .pi / 180 / 2.03, wanted = item.radians + turn
                 hold.move([finger(from + turn)])
-                let off = (hold.item.rotation - wanted).remainder(dividingBy: 2 * .pi)
+                let off = (hold.item.radians - wanted).remainder(dividingBy: 2 * .pi)
                 let nearest = (wanted / (.pi / 4)).rounded() * .pi / 4
                 #expect(abs(off) < 0.0501, "seed \(seed)")
-                #expect(hold.item.rotation.magnitude <= .pi)
+                #expect(hold.item.radians.magnitude <= .pi)
                 #expect(distance(CGPoint(x: hold.item.frame.midX, y: hold.item.frame.midY), center) < 0.001)
                 if abs(wanted - nearest) < 0.049 {
-                    #expect(abs((hold.item.rotation - nearest).remainder(dividingBy: 2 * .pi)) < 1e-9, "seed \(seed)")
+                    #expect(abs((hold.item.radians - nearest).remainder(dividingBy: 2 * .pi)) < 1e-9, "seed \(seed)")
                 } else if abs(wanted - nearest) > 0.141 {
                     #expect(abs(off) < 1e-6, "seed \(seed)")
                 }
@@ -96,8 +96,8 @@ struct HoldTests {
                 CGPoint(x: item.frame.midX + 100 * cos(angle), y: item.frame.midY + 100 * sin(angle))
             }
             var hold = hold(item, by: .handle(.turn), finger(from))
-            hold.move([finger(from - item.rotation + 0.01)])
-            #expect(hold.item.rotation == 0, "seed \(seed)")
+            hold.move([finger(from - item.radians + 0.01)])
+            #expect(hold.item.radians == 0, "seed \(seed)")
         }
     }
 
@@ -116,7 +116,7 @@ struct HoldTests {
             #expect(abs(now.frame.width / now.frame.height - item.frame.width / item.frame.height) < 0.001, "seed \(seed)")
             // Near a right angle, or as small as it goes, it can't quite keep up.
             let apart = distance(now.place(a.x, a.y), now.place(b.x, b.y))
-            let askew = abs((now.rotation / (.pi / 4)).rounded() * .pi / 4 - now.rotation) > 0.15
+            let askew = abs((now.radians / (.pi / 4)).rounded() * .pi / 4 - now.radians) > 0.15
             if askew, abs(apart - distance(one, other)) < 0.001 {
                 checked += 1
                 #expect(distance(now.place(a.x, a.y), one) < 0.01 && distance(now.place(b.x, b.y), other) < 0.01, "seed \(seed)")
@@ -148,7 +148,7 @@ struct HoldTests {
             hold.move([CGPoint(x: last.x + 31, y: last.y - 17)])
             let expected = CGPoint(x: stretched.frame.midX + 31, y: stretched.frame.midY - 17)
             #expect(distance(hold.item.place(0, 0), expected) < 0.001, "seed \(seed)")
-            #expect(hold.item.frame.size == stretched.frame.size && hold.item.rotation == stretched.rotation, "seed \(seed)")
+            #expect(hold.item.frame.size == stretched.frame.size && hold.item.radians == stretched.radians, "seed \(seed)")
         }
     }
 

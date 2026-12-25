@@ -72,7 +72,7 @@ struct Hold {
         target.y += offset.dy
         // The edges of a box that's askew don't line up with anything.
         if start.isSquare {
-            let turned = CGAffineTransform(rotationAngle: start.rotation)
+            let turned = CGAffineTransform(rotationAngle: start.radians)
             let across = CGPoint(x: handle.edges.dx, y: handle.edges.dy).applying(turned)
             if abs(across.x) > 0.5 { target.x += settle([target.x], on: places.x, isVertical: true) }
             if abs(across.y) > 0.5 { target.y += settle([target.y], on: places.y, isVertical: false) }
@@ -88,7 +88,7 @@ struct Hold {
 
     private mutating func turn(from: CGPoint, to: CGPoint) {
         let center = CGPoint(x: start.frame.midX, y: start.frame.midY)
-        item.rotation = Self.settledAngle(start.rotation + center.angle(to: to) - center.angle(to: from))
+        item.radians = Self.settledAngle(start.radians + center.angle(to: to) - center.angle(to: from))
     }
 
     /// Scales, turns and moves the item so that the places the two fingers are on stay under them.
@@ -98,12 +98,12 @@ struct Hold {
         guard before > 0, size.width > 0, size.height > 0 else { return }
         let least = max(min(1, Self.smallest / size.width), min(1, Self.smallest / size.height))
         let scale = max(least, after / before)
-        let rotation = Self.settledAngle(start.rotation + to.0.angle(to: to.1) - from.0.angle(to: from.1))
+        let rotation = Self.settledAngle(start.radians + to.0.angle(to: to.1) - from.0.angle(to: from.1))
         let middle = CGPoint(x: (from.0.x + from.1.x) / 2, y: (from.0.y + from.1.y) / 2)
         let arm = CGPoint(x: start.frame.midX - middle.x, y: start.frame.midY - middle.y)
-            .applying(CGAffineTransform(rotationAngle: rotation - start.rotation).scaledBy(x: scale, y: scale))
+            .applying(CGAffineTransform(rotationAngle: rotation - start.radians).scaledBy(x: scale, y: scale))
         let center = CGPoint(x: (to.0.x + to.1.x) / 2 + arm.x, y: (to.0.y + to.1.y) / 2 + arm.y)
-        item.rotation = rotation
+        item.radians = rotation
         item.frame = CGRect(x: center.x - size.width * scale / 2, y: center.y - size.height * scale / 2,
                             width: size.width * scale, height: size.height * scale)
     }
@@ -131,7 +131,7 @@ extension PageItem {
     /// The item resized so that one of its handles is at a point of the page, or as near as it can be. The opposite handle
     /// stays exactly where it is, and the box never turns inside out.
     func resized(by handle: Handle, to target: CGPoint, smallest: CGFloat) -> PageItem {
-        let size = box.size, edges = handle.edges, turned = CGAffineTransform(rotationAngle: rotation)
+        let size = box.size, edges = handle.edges, turned = CGAffineTransform(rotationAngle: radians)
         let fixed = CGPoint(x: size.width / 2 * (1 - edges.dx), y: size.height / 2 * (1 - edges.dy)).applying(placement.toPage)
         let reach = CGPoint(x: target.x - fixed.x, y: target.y - fixed.y).applying(turned.inverted())
         let width = edges.dx == 0 ? size.width : max(min(smallest, size.width), reach.x * edges.dx)
@@ -146,7 +146,7 @@ extension PageItem {
     var bounds: CGRect { box.applying(placement.toPage) }
 
     /// Whether the item's sides run along the page's.
-    var isSquare: Bool { abs(sin(2 * rotation)) < 0.000001 }
+    var isSquare: Bool { abs(sin(2 * radians)) < 0.000001 }
 }
 
 private extension CGPoint {

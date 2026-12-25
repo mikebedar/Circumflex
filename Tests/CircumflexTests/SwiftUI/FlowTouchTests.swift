@@ -41,7 +41,7 @@ struct FlowTouchTests {
                 ZStack(alignment: .topLeading) {
                     TextFlowFrame().withMenu(owner == .frame).frame(width: model.width).zIndex(isInFront ? 0 : 1)
                     // One of UIKit's views, because SwiftUI has its own way with those.
-                    Plain().withMenu(owner == .picture).frame(width: 80, height: 80).textRunaround(Circle())
+                    Plain().withMenu(owner == .picture).frame(width: 80, height: 80).textFlowsAround(Circle())
                         .offset(x: model.x, y: 100)
                 }
             }
@@ -63,7 +63,7 @@ struct FlowTouchTests {
         let stage = Stage(size: CGSize(width: 300, height: 300)) {
             TextFlow(text) {
                 ZStack {
-                    Color.clear.textRunaround(Circle(), isInverted: true)
+                    Color.clear.textFlowsAround(Circle(), isInverted: true)
                     TextFlowFrame()
                 }
             }

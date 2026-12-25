@@ -415,12 +415,12 @@ struct BruteForce {
 
     /// From an item's own coordinates to the page's: it's turned about its middle.
     private static func turn(_ p: CGPoint, _ item: PageItem) -> CGPoint {
-        let c = cos(item.rotation), s = sin(item.rotation), x = p.x - item.frame.width / 2, y = p.y - item.frame.height / 2
+        let c = cos(item.radians), s = sin(item.radians), x = p.x - item.frame.width / 2, y = p.y - item.frame.height / 2
         return CGPoint(x: item.frame.midX + c * x - s * y, y: item.frame.midY + s * x + c * y)
     }
 
     private static func turnBack(_ p: CGPoint, _ item: PageItem) -> CGPoint {
-        let c = cos(item.rotation), s = sin(item.rotation), x = p.x - item.frame.midX, y = p.y - item.frame.midY
+        let c = cos(item.radians), s = sin(item.radians), x = p.x - item.frame.midX, y = p.y - item.frame.midY
         return CGPoint(x: item.frame.width / 2 + c * x + s * y, y: item.frame.height / 2 - s * x + c * y)
     }
 }

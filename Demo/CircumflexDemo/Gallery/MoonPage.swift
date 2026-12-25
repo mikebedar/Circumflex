@@ -5,18 +5,18 @@ import UIKit
 enum MoonPage {
     static let paper = UIImage.plain(UIColor(red: 0.022, green: 0.024, blue: 0.032, alpha: 1), "The night sky")
     static let layout = PageLayout(size: CGSize(width: 900, height: 600), items: [
-        .text("speech", frame: moon),
-        .picture("moon", Picture(Moon.image), frame: moon,
-                 runaround: Runaround(.contour(.path(Moon.dark)), outset: 9, isInverted: true, minimumLineWidth: 40)),
-        .text("title", frame: CGRect(x: 54, y: 48, width: 260, height: 110)),
-        .text("credit", frame: CGRect(x: 55, y: 524, width: 200, height: 36)),
+        .text(id: "speech", frame: moon),
+        .picture(id: "moon", image: Moon.image, frame: moon,
+                 runaround: Runaround(.contour(.path(Moon.dark)), outset: 9, isInverted: true, minimumTextWidth: 40)),
+        .text(id: "title", frame: CGRect(x: 54, y: 48, width: 260, height: 110)),
+        .text(id: "credit", frame: CGRect(x: 55, y: 524, width: 200, height: 36)),
     ], stories: [
-        Story("speech", text: .styled(speech, futura(12.8), leading: 17.6, color: gray(0.72), alignment: .justified),
-              frames: ["speech"], wrapping: TextWrapping(.optimal, hyphenates: true)),
-        Story("title", text: .styled("We choose\nto go to\nthe Moon", futura(30), leading: 34, color: gray(0.97)),
-              frames: ["title"]),
-        Story("credit", text: .styled("John F. Kennedy\nRice University, September 12, 1962", futura(8.6), leading: 13,
-                                      color: gray(0.55), tracking: 0.3), frames: ["credit"]),
+        PageStory(id: "speech", text: .styled(speech, futura(12.8), leading: 17.6, color: gray(0.72), alignment: .justified),
+                  frames: ["speech"], wrapping: TextWrapping(.optimal, hyphenates: true)),
+        PageStory(id: "title", text: .styled("We choose\nto go to\nthe Moon", futura(30), leading: 34, color: gray(0.97)),
+                  frames: ["title"]),
+        PageStory(id: "credit", text: .styled("John F. Kennedy\nRice University, September 12, 1962", futura(8.6), leading: 13,
+                                              color: gray(0.55), tracking: 0.3), frames: ["credit"]),
     ])
 
     private static let moon = CGRect(x: 322, y: 30, width: 540, height: 540)

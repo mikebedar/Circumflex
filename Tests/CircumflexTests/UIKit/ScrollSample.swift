@@ -114,17 +114,18 @@ extension PageLayout {
     /// Sheets of 300 by 400, one below another. Each has two columns of text around a black disc, and on every third they're
     /// turned a little. One story goes through all of them.
     static func document(sheets: Int) -> PageLayout {
-        let disc = Picture(.black(CGSize(width: 90, height: 90)), clippingPath: .ellipse)
+        let disc = PageItem.Picture(.black(CGSize(width: 90, height: 90)), clippingPath: .ellipse)
         var page = PageLayout(size: CGSize(width: 300, height: 400 * CGFloat(sheets)))
         for sheet in 0..<sheets {
             let top = 400 * CGFloat(sheet)
-            page.items.append(.text("text \(sheet)", frame: CGRect(x: 20, y: top + 20, width: 260, height: 360),
-                                    rotation: sheet % 3 == 2 ? 0.1 : 0, columns: 2, gutter: 12))
-            page.items.append(.picture("disc \(sheet)", disc, frame: CGRect(x: 105, y: top + 150, width: 90, height: 90),
-                                       runaround: Runaround(.clippingPath, outset: 6)))
+            page.items.append(.text(id: "text \(sheet)", frame: CGRect(x: 20, y: top + 20, width: 260, height: 360),
+                                    rotation: .radians(sheet % 3 == 2 ? 0.1 : 0), columns: 2, gutter: 12))
+            page.items.append(PageItem(id: "disc \(sheet)", frame: CGRect(x: 105, y: top + 150, width: 90, height: 90),
+                                       runaround: Runaround(.clippingPath, outset: 6), content: .picture(disc)))
         }
-        page.stories = [Story("story", text: Sample.text(Sample.paragraphs(sheets * 9), font: UIFont(name: "Georgia", size: 8)!),
-                              frames: (0..<sheets).map { "text \($0)" })]
+        page.stories = [PageStory(id: "story", text: Sample.text(Sample.paragraphs(sheets * 9),
+                                                                 font: UIFont(name: "Georgia", size: 8)!),
+                                  frames: (0..<sheets).map { "text \($0)" })]
         return page
     }
 }

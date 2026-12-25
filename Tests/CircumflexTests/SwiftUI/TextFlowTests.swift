@@ -32,6 +32,42 @@ struct TextFlowTests {
         #expect(found.frames.allSatisfy { !$0.lines.isEmpty })
     }
 
+    @Test("Views that are put straight into a flow lie on top of each other, and there's only one text among them")
+    func stacked() throws {
+        var flows: [StoryFlow] = []
+        let pictures = [true, false].map { isInAStack in
+            Stage {
+                Group {
+                    if isInAStack {
+                        TextFlow(text) { ZStack { TextFlowFrame(); Color.red.frame(width: 90, height: 70).textFlowsAround() } }
+                            .onFlowChange { flows.append($0) }
+                    } else {
+                        TextFlow(text) { TextFlowFrame(); Color.red.frame(width: 90, height: 70).textFlowsAround() }
+                            .onFlowChange { flows.append($0) }
+                    }
+                }
+                .background(.white)
+            }
+            .photograph()
+        }
+        try #require(flows.count == 2)
+        #expect(flows[0].difference(from: flows[1]) == nil && flows.map(\.frames.count) == [1, 1])
+        #expect(flows[1].frames[0].columns.map(\.rect) == [CGRect(x: 0, y: 0, width: 600, height: 400)])
+        #expect(pictures[0].ink == pictures[1].ink && pictures[1].red[200].first.map { abs($0.lowerBound - 255) < 2 } == true)
+    }
+
+    @Test("The text can be plain, or styled for SwiftUI or for UIKit")
+    func kinds() {
+        var flows: [StoryFlow] = []
+        let words = "Some words", styled = AttributedString(words), attributed = NSAttributedString(string: words)
+        _ = Stage { TextFlow(words) { TextFlowFrame() }.onFlowChange { flows.append($0) } }
+        _ = Stage { TextFlow("Some words") { TextFlowFrame() }.onFlowChange { flows.append($0) } }
+        _ = Stage { TextFlow(styled) { TextFlowFrame() }.onFlowChange { flows.append($0) } }
+        _ = Stage { TextFlow(attributed) { TextFlowFrame() }.onFlowChange { flows.append($0) } }
+        #expect(flows.map(\.text.string) == Array(repeating: words, count: 4))
+        #expect(Set(flows.flatMap(\.lines).map(\.rect)).count == 1)
+    }
+
     @Test("Numbered frames are filled in the order of their numbers, and the rest as they're written")
     func numbered() {
         var flow: StoryFlow?
@@ -89,7 +125,7 @@ struct TextFlowTests {
             TextFlow(text) {
                 ZStack(alignment: .topLeading) {
                     TextFlowFrame()
-                    Color.red.frame(width: 80, height: 80).textRunaround().offset(x: model.x, y: 100)
+                    Color.red.frame(width: 80, height: 80).textFlowsAround().offset(x: model.x, y: 100)
                 }
             }
             .onFlowChange { model.reports.append($0.oversetRange) }
@@ -117,9 +153,9 @@ struct TextFlowTests {
             .onFlowChange { flow = $0 }
         }
         let page = PageLayout(size: CGSize(width: 600, height: 400), items: [
-            .text("one", frame: CGRect(x: 60, y: 140, width: 300, height: 120), columns: 2, gutter: 20),
-            .text("two", frame: CGRect(x: 380, y: 0, width: 160, height: 400)),
-        ], stories: [Story("story", text: try #require(flow?.text), frames: ["one", "two"])])
+            .text(id: "one", frame: CGRect(x: 60, y: 140, width: 300, height: 120), columns: 2, gutter: 20),
+            .text(id: "two", frame: CGRect(x: 380, y: 0, width: 160, height: 400)),
+        ], stories: [PageStory(id: "story", text: try #require(flow?.text), frames: ["one", "two"])])
         let expected = PageComposer().compose(page).stories[0], found = try #require(flow)
         #expect(found.frames.map(\.columns.count) == [2, 1] && Set(found.frames.map(\.id)).count == 2)
         #expect(found.frames.map { $0.columns.map(\.rect) } == expected.frames.map { $0.columns.map(\.rect) })
@@ -257,7 +293,7 @@ struct TextFlowTests {
             TextFlow(AttributedString(paragraphs, attributes: style)) {
                 ZStack(alignment: .topLeading) {
                     TextFlowFrame()
-                    Color.red.frame(width: 80, height: 40).textRunaround(outset: 0).offset(x: model.x, y: 200)
+                    Color.red.frame(width: 80, height: 40).textFlowsAround(outset: 0).offset(x: model.x, y: 200)
                 }
             }
             .onFlowChange { flows.append($0) }
@@ -278,7 +314,7 @@ struct TextFlowTests {
             TextFlow(text) {
                 ZStack(alignment: .topLeading) {
                     TextFlowFrame()
-                    Color.clear.frame(width: 80, height: 40).textRunaround(outset: 0).offset(x: model.x, y: 200)
+                    Color.clear.frame(width: 80, height: 40).textFlowsAround(outset: 0).offset(x: model.x, y: 200)
                 }
             }
             .background(.white)
@@ -451,7 +487,7 @@ struct TextFlowTests {
                     TextFlowFrame()
                     TextFlow(text) {
                         TextFlowFrame().overlay(alignment: .leading) {
-                            Color.red.frame(width: 120, height: 60).textRunaround(outset: 0).offset(x: -60)
+                            Color.red.frame(width: 120, height: 60).textFlowsAround(outset: 0).offset(x: -60)
                         }
                     }
                     .onFlowChange { inner = $0 }

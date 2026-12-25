@@ -23,7 +23,7 @@ struct SwiftUIPage: View {
                         .overlay {
                             BadgeView()
                                 .frame(width: isCompact ? 72 : 112)
-                                .textRunaround(Circle(), outset: isCompact ? 7 : 12, minimumLineWidth: isCompact ? 50 : 84)
+                                .textFlowsAround(Circle(), outset: isCompact ? 7 : 12, minimumTextWidth: isCompact ? 50 : 84)
                                 .movable($badge)
                                 .accessibilityIdentifier("badge")
                         }
@@ -31,8 +31,8 @@ struct SwiftUIPage: View {
                         Image(uiImage: Pear.image)
                             .resizable()
                             .scaledToFit()
-                            .textRunaround(outlineOf: Pear.image, outset: isCompact ? 8 : 14,
-                                           minimumLineWidth: isCompact ? 50 : 84)
+                            .textFlowsAround(outlineOf: Pear.image, outset: isCompact ? 8 : 14,
+                                             minimumTextWidth: isCompact ? 50 : 84)
                             .movable($pear)
                             .accessibilityLabel("A pear")
                             .accessibilityIdentifier("pear")
@@ -177,27 +177,41 @@ private struct Pose: Equatable {
 
 private struct Movable: ViewModifier {
     @Binding var pose: Pose
-    @GestureState private var change = Pose()
+    // What the fingers on it are doing now.
+    @GestureState private var offset = CGSize.zero
+    @GestureState private var angle = Angle.zero
+    @GestureState private var scale: CGFloat = 1
 
     func body(content: Content) -> some View {
-        let now = pose.followed(by: change)
+        let now = pose.followed(by: Pose(offset: offset, angle: angle, scale: scale))
         content
             .scaleEffect(now.scale)
             .rotationEffect(now.angle)
             .offset(now.offset)
-            .gesture(
-                fingers
-                    .updating($change) { value, change, _ in change = value }
-                    .onEnded { pose = pose.followed(by: $0) }
-            )
+            // One finger drags, and two turn and resize as well. These aren't put together to one gesture, because that only ends
+            // when all of its parts have. Two fingers that pull a thing larger without turning it at all would be the last to
+            // move it.
+            .gesture(drag)
+            .simultaneousGesture(turn)
+            .simultaneousGesture(resize)
     }
 
-    /// One finger drags, and two turn and resize as well.
-    private var fingers: some Gesture<Pose> {
-        DragGesture().simultaneously(with: RotateGesture().simultaneously(with: MagnifyGesture())).map { value in
-            Pose(offset: value.first?.translation ?? .zero, angle: value.second?.first?.rotation ?? .zero,
-                 scale: value.second?.second?.magnification ?? 1)
-        }
+    private var drag: some Gesture {
+        DragGesture()
+            .updating($offset) { value, offset, _ in offset = value.translation }
+            .onEnded { pose = pose.followed(by: Pose(offset: $0.translation)) }
+    }
+
+    private var turn: some Gesture {
+        RotateGesture(minimumAngleDelta: .zero)
+            .updating($angle) { value, angle, _ in angle = value.rotation }
+            .onEnded { pose = pose.followed(by: Pose(angle: $0.rotation)) }
+    }
+
+    private var resize: some Gesture {
+        MagnifyGesture(minimumScaleDelta: 0)
+            .updating($scale) { value, scale, _ in scale = value.magnification }
+            .onEnded { pose = pose.followed(by: Pose(scale: $0.magnification)) }
     }
 }
 

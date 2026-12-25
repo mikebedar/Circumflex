@@ -8,9 +8,9 @@ public struct PageLayout: Equatable, Sendable {
     public var size: CGSize
     /// The page's items, back to front. Text gives way only to items in front of it.
     public var items: [PageItem]
-    public var stories: [Story]
+    public var stories: [PageStory]
 
-    public init(size: CGSize, items: [PageItem] = [], stories: [Story] = []) {
+    public init(size: CGSize, items: [PageItem] = [], stories: [PageStory] = []) {
         self.size = size
         self.items = items
         self.stories = stories
@@ -28,16 +28,20 @@ public struct PageLayout: Equatable, Sendable {
 
     /// The story with an identifier. Setting one that isn't on the page adds it, and setting `nil` takes it away and leaves its
     /// frames empty.
-    public subscript(story id: Story.ID) -> Story? {
+    public subscript(story id: PageStory.ID) -> PageStory? {
         get { stories.first { $0.id == id } }
         set {
             guard let newValue else { return stories.removeAll { $0.id == id } }
-            if let index = stories.firstIndex(where: { $0.id == id }) { stories[index] = newValue } else { stories.append(newValue) }
+            if let index = stories.firstIndex(where: { $0.id == id }) {
+                stories[index] = newValue
+            } else {
+                stories.append(newValue)
+            }
         }
     }
 
     /// The story that flows through a text frame.
-    public func story(in frame: PageItem.ID) -> Story? {
+    public func story(in frame: PageItem.ID) -> PageStory? {
         stories.first { $0.frames.contains(frame) }
     }
 
@@ -91,7 +95,7 @@ public struct PageLayout: Equatable, Sendable {
             let after = stories[index].frames.firstIndex(of: source).map { $0 + 1 } ?? stories[index].frames.endIndex
             stories[index].frames.insert(contentsOf: arriving, at: after)
         } else {
-            stories.append(Story(source, text: .init(), frames: [source] + arriving))
+            stories.append(PageStory(id: source, text: "", frames: [source] + arriving))
         }
     }
 

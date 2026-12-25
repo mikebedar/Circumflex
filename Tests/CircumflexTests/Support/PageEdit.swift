@@ -13,12 +13,12 @@ enum PageEdit: Sendable {
     case turn(PageItem.ID, to: CGFloat)
     case bringToFront(PageItem.ID)
     case sendToBack(PageItem.ID)
-    case divide(PageItem.ID, TextFrame)
+    case divide(PageItem.ID, PageItem.TextFrame)
     case runaround(PageItem.ID, Runaround?)
-    case picture(PageItem.ID, Picture)
-    case write(Story.ID, Copy)
-    case wrap(Story.ID, TextWrapping)
-    case place(Story.ID, in: [PageItem.ID])
+    case picture(PageItem.ID, PageItem.Picture)
+    case write(PageStory.ID, Copy)
+    case wrap(PageStory.ID, TextWrapping)
+    case place(PageStory.ID, in: [PageItem.ID])
     case link(PageItem.ID, to: PageItem.ID)
     case unlink(PageItem.ID)
     /// Puts the page back as it was a number of steps ago.
@@ -30,7 +30,7 @@ enum PageEdit: Sendable {
         case .remove(let id): page.remove(id)
         case .move(let id, let origin): page[id]?.frame.origin = origin
         case .resize(let id, let size): page[id]?.frame.size = size
-        case .turn(let id, let angle): page[id]?.rotation = angle
+        case .turn(let id, let angle): page[id]?.radians = angle
         case .bringToFront(let id): page.bringToFront(id)
         case .sendToBack(let id): page.sendToBack(id)
         case .divide(let id, let frame): page[id]?.textFrame = frame
@@ -46,9 +46,9 @@ enum PageEdit: Sendable {
     }
 
     /// Changes a story, which is put on the page if it isn't there.
-    private static func change(_ id: Story.ID, on page: inout PageLayout, _ body: (inout Story) -> Void) {
+    private static func change(_ id: PageStory.ID, on page: inout PageLayout, _ body: (inout PageStory) -> Void) {
         if !page.stories.contains(where: { $0.id == id }) {
-            page.stories.append(Story(id, text: NSAttributedString(), frames: []))
+            page.stories.append(PageStory(id: id, text: NSAttributedString(), frames: []))
         }
         for index in page.stories.indices where page.stories[index].id == id { body(&page.stories[index]) }
     }
@@ -123,7 +123,7 @@ private extension PageItem {
             if item != self { plainer.append(item) }
         }
         add { $0.frame = CGRect(origin: $0.frame.origin.rounded, size: $0.frame.size.rounded) }
-        add { $0.rotation = 0 }
+        add { $0.radians = 0 }
         add { $0.runaround = nil }
         for runaround in runaround?.plainer ?? [] { add { $0.runaround = runaround } }
         for frame in textFrame?.plainer ?? [] { add { $0.textFrame = frame } }
@@ -133,26 +133,29 @@ private extension PageItem {
 
 private extension Runaround {
     var plainer: [Runaround] {
-        [Runaround(.box), Runaround(shape), Runaround(shape, outset: outset, side: side, flow: flow)].filter {
-            $0 != self && $0.differences(from: Runaround(.box)) < differences(from: Runaround(.box))
-        }
+        let plainest = Runaround(.box, outset: 0)
+        return [plainest, Runaround(shape, outset: 0), Runaround(shape, outset: outset, side: side, behavior: behavior)]
+            .filter { $0 != self && $0.differences(from: plainest) < differences(from: plainest) }
     }
 
     private func differences(from other: Runaround) -> Int {
-        [shape != other.shape, outset != other.outset, side != other.side, flow != other.flow, isInverted != other.isInverted,
-         ignoresHoles != other.ignoresHoles, minimumLineWidth != other.minimumLineWidth].count { $0 }
+        [shape != other.shape, outset != other.outset, side != other.side, behavior != other.behavior,
+         isInverted != other.isInverted, ignoresHoles != other.ignoresHoles,
+         minimumTextWidth != other.minimumTextWidth].count { $0 }
     }
 }
 
-private extension TextFrame {
-    var plainer: [TextFrame] {
-        [TextFrame(), TextFrame(columns: columns), TextFrame(columns: columns, gutter: gutter),
-         TextFrame(columns: columns, gutter: 0, insets: insets)]
+private extension PageItem.TextFrame {
+    var plainer: [PageItem.TextFrame] {
+        [PageItem.TextFrame(), PageItem.TextFrame(columns: columns), PageItem.TextFrame(columns: columns, gutter: gutter),
+         PageItem.TextFrame(columns: columns, gutter: 0, insets: insets), PageItem.TextFrame(shape: shape),
+         PageItem.TextFrame(columns: columns, gutter: gutter, insets: insets), PageItem.TextFrame(insets: insets, shape: shape)]
             .filter { $0 != self && $0.differences < differences }
     }
 
     private var differences: Int {
         columns * 3 + (gutter == 0 ? 0 : gutter == 14 ? 1 : 2) + (insets == 0 ? 0 : insets.isUniform ? 1 : 2)
+            + (shape == .rectangle ? 0 : shape == .ellipse ? 1 : 2)
     }
 }
 
@@ -175,7 +178,7 @@ extension PageEdit: CustomStringConvertible {
         case .turn(let id, let angle): ".turn(\"\(id)\", to: \(angle.code))"
         case .bringToFront(let id): ".bringToFront(\"\(id)\")"
         case .sendToBack(let id): ".sendToBack(\"\(id)\")"
-        case .divide(let id, let frame): ".divide(\"\(id)\", TextFrame(\(frame.code)))"
+        case .divide(let id, let frame): ".divide(\"\(id)\", PageItem.TextFrame(\(frame.code)))"
         case .runaround(let id, let runaround): ".runaround(\"\(id)\", \(runaround?.code ?? "nil"))"
         case .picture(let id, let picture): ".picture(\"\(id)\", \(picture.code))"
         case .write(let id, let copy): ".write(\"\(id)\", \(copy))"
@@ -221,31 +224,31 @@ extension TextWrapping {
     private var differences: Int { [mode != .standard, hyphenates, hangsPunctuation, spreadsLetters].count { $0 } }
 }
 
+private extension UnitPath {
+    var code: String { ".\(UnitPath.named.first { $0.value == self }?.key ?? "unnamed")" }
+}
+
 private extension ClippingPath {
     var code: String {
         switch self {
-        case .path(let path): ".path(.\(UnitPath.named.first { $0.value == path }?.key ?? "unnamed"))"
-        case .alphaChannel(let tracing): ".alphaChannel(\(tracing.code))"
-        case .nonWhiteAreas(let tracing): ".nonWhiteAreas(\(tracing.code))"
+        case .path(let path): ".path(\(path.code))"
+        case .alphaChannel(let threshold, let noise, let smoothness):
+            ".alphaChannel(threshold: \(threshold), noise: \(noise), smoothness: \(smoothness))"
+        case .nonWhiteAreas(let threshold, let noise, let smoothness):
+            ".nonWhiteAreas(threshold: \(threshold), noise: \(noise), smoothness: \(smoothness))"
         }
     }
 }
 
-private extension ClippingPath.Tracing {
-    var code: String {
-        self == Self() ? "" : ".init(threshold: \(threshold), noise: \(noise), smoothness: \(smoothness))"
-    }
-}
-
-private extension Picture {
+private extension PageItem.Picture {
     var code: String {
         let name = Artwork.named.first { $0.value.image === image }?.key ?? "unnamed"
-        return "Picture(Artwork.\(name).image, scaling: .\(scaling), clippingPath: \(clippingPath?.code ?? "nil"))"
+        return "PageItem.Picture(Artwork.\(name).image, scaling: .\(scaling), clippingPath: \(clippingPath?.code ?? "nil"))"
     }
 }
 
-private extension TextFrame {
-    var code: String { "columns: \(columns), gutter: \(gutter.code), insets: \(insets.code)" }
+private extension PageItem.TextFrame {
+    var code: String { "columns: \(columns), gutter: \(gutter.code), insets: \(insets.code), shape: \(shape.code)" }
 }
 
 private extension Runaround {
@@ -256,8 +259,8 @@ private extension Runaround {
         case .contour(let path): ".contour(\(path.code))"
         case .lines: ".lines"
         }
-        return "Runaround(\(shape), outset: \(outset.code), side: .\(side), flow: .\(flow), isInverted: \(isInverted), "
-            + "ignoresHoles: \(ignoresHoles), minimumLineWidth: \(minimumLineWidth.code))"
+        return "Runaround(\(shape), outset: \(outset.code), side: .\(side), behavior: .\(behavior), isInverted: \(isInverted), "
+            + "ignoresHoles: \(ignoresHoles), minimumTextWidth: \(minimumTextWidth.code))"
     }
 }
 
@@ -265,10 +268,11 @@ private extension PageItem {
     var code: String {
         let (origin, size) = (frame.origin, frame.size), runaround = runaround?.code ?? "nil"
         let box = "CGRect(x: \(origin.x.code), y: \(origin.y.code), width: \(size.width.code), height: \(size.height.code))"
-        let place = "frame: \(box), rotation: \(rotation.code)"
+        let place = "frame: \(box), rotation: .radians(\(radians.code))"
         return switch content {
-        case .text(let text): ".text(\"\(id)\", \(place), \(text.code), runaround: \(runaround))"
-        case .picture(let picture): ".picture(\"\(id)\", \(picture.code), \(place), runaround: \(runaround))"
+        case .text(let text): ".text(id: \"\(id)\", \(place), \(text.code), runaround: \(runaround))"
+        case .picture(let picture):
+            "PageItem(id: \"\(id)\", \(place), runaround: \(runaround), content: .picture(\(picture.code)))"
         }
     }
 }

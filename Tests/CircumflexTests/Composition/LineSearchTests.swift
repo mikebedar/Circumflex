@@ -75,7 +75,7 @@ struct LineSearchTests {
     @Test("When a search has looked at the page as often as it may, its lines are still legal and reach the end of the text",
           arguments: [TextWrapping.Mode.balanced, .optimal])
     func limit(mode: TextWrapping.Mode) throws {
-        let frame = PageItem.text("a", frame: CGRect(x: 0, y: 0, width: 360, height: 3000)), contours = ContourCache()
+        let frame = PageItem.text(id: "a", frame: CGRect(x: 0, y: 0, width: 360, height: 3000)), contours = ContourCache()
         var reached = 0, found = 0
         for (seed, outline) in [UnitPath.coast, .scatter, .rake, .spiral, .odd(3), .letters("&")].enumerated() {
             var chance = Chance(seed)
@@ -84,8 +84,8 @@ struct LineSearchTests {
                 let font = UIFont(name: "Georgia", size: chance.number(9...16))!
                 text.append(Sample.text(chance.pick(RandomCopy.vocabulary) + " ", font: font))
             }
-            let picture = PageItem.picture("p", Picture(UIImage()), frame: CGRect(x: 60, y: 0, width: 240, height: 700),
-                                           runaround: Runaround(.contour(.path(outline))))
+            let picture = PageItem.picture(id: "p", image: UIImage(), frame: CGRect(x: 60, y: 0, width: 240, height: 700),
+                                           runaround: Runaround(.contour(.path(outline)), outset: 0))
             let obstacle = try #require(Obstacle(picture, over: frame, contours: contours))
             let strip = GalleyStrip(frames: [FlowFrame(id: "a", size: frame.frame.size, textFrame: frame.textFrame!,
                                                        obstacles: [obstacle])])

@@ -45,7 +45,7 @@ final class Manuscript {
     private var heights: [NSRange: CGFloat] = [:]
     private var words: [Int: [(second: Int, last: Int, width: CGFloat)]] = [:]
 
-    init(_ story: Story) {
+    init(_ story: PageStory) {
         text = story.text
         let string = story.text.string as NSString
         self.string = string
@@ -268,7 +268,7 @@ final class Manuscript {
 }
 
 private extension Manuscript.Paragraph {
-    init(_ story: Story, _ range: NSRange) {
+    init(_ story: PageStory, _ range: NSRange) {
         self.range = range
         let text = story.text.attributedSubstring(from: range)
         style = text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle ?? .default

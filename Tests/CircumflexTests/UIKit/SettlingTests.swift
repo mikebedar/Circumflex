@@ -46,9 +46,10 @@ struct SettlingTests {
     /// side, so that it takes up 77 by 41 with its corner at 411, 733.
     private var page: PageLayout {
         PageLayout(size: TouchSample.pageSize, items: [
-            .text("text", frame: CGRect(x: 60, y: 90, width: 500, height: 611), columns: 3, gutter: 21, insets: 7),
-            .picture("other", Picture(UIImage()), frame: CGRect(x: 429, y: 715, width: 41, height: 77), rotation: .pi / 2),
-            .picture("moved", Picture(UIImage()), frame: CGRect(x: 251, y: 331, width: 63, height: 57)),
+            .text(id: "text", frame: CGRect(x: 60, y: 90, width: 500, height: 611), columns: 3, gutter: 21, insets: 7),
+            .picture(id: "other", image: UIImage(), frame: CGRect(x: 429, y: 715, width: 41, height: 77),
+                     rotation: .radians(.pi / 2)),
+            .picture(id: "moved", image: UIImage(), frame: CGRect(x: 251, y: 331, width: 63, height: 57)),
         ])
     }
     private static let across: [CGFloat] = [0, 600, 60, 560, 411, 488, 67, 215, 236, 384, 405, 553]
@@ -58,7 +59,7 @@ struct SettlingTests {
     @Test("Edges settle on the edges of the page, of other items and of their columns", arguments: [0, 0.5, .pi / 2], [true, false])
     func edges(_ rotation: CGFloat, isAcross: Bool) throws {
         var page = page, checked = 0
-        page["moved"]?.rotation = rotation
+        page["moved"]?.radians = rotation
         let item = try #require(page["moved"]), bounds = item.bounds, middle = CGPoint(x: bounds.midX, y: bounds.midY)
         let places = isAcross ? Self.across : Self.down
         let edges = isAcross ? [bounds.minX, bounds.maxX] : [bounds.minY, bounds.maxY]
@@ -107,7 +108,7 @@ struct SettlingTests {
     @Test("How close is close depends on the screen, not the page")
     func scale() {
         let page = PageLayout(size: TouchSample.pageSize, items: [
-            .picture("moved", Picture(UIImage()), frame: CGRect(x: 51, y: 50, width: 100, height: 100)),
+            .picture(id: "moved", image: UIImage(), frame: CGRect(x: 51, y: 50, width: 100, height: 100)),
         ])
         for (point, settles) in [(0.25, false), (1, false), (4, true)] as [(CGFloat, Bool)] {
             var hold = Hold(page.items[0], by: .whole, on: page, fingers: [CGPoint(x: 100, y: 100)], point: point)

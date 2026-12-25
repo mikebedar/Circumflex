@@ -48,8 +48,9 @@ struct JustifiedLineTests {
     ]
 
     private func lines(of text: NSAttributedString, width: CGFloat, _ wrapping: TextWrapping) -> [LineFlow] {
-        let frame = FlowFrame(id: "a", size: CGSize(width: width, height: 100_000), textFrame: TextFrame(), obstacles: [])
-        return StoryComposer().compose(Story("s", text: text, frames: ["a"], wrapping: wrapping), in: [frame]).lines
+        let frame = FlowFrame(id: "a", size: CGSize(width: width, height: 100_000), textFrame: PageItem.TextFrame(),
+                              obstacles: [])
+        return StoryComposer().compose(PageStory(id: "s", text: text, frames: ["a"], wrapping: wrapping), in: [frame]).lines
     }
 
     /// How far it is on a line from the second letter of each word to its last. The first is left out because half of what's

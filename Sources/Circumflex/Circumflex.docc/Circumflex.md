@@ -12,20 +12,19 @@ it makes a difference to are set again, so the text keeps up with a finger.
 There are three ways to use it:
 
 - In a SwiftUI layout of your own, put a ``TextFlow`` around the views and a ``TextFlowFrame`` wherever there should be text.
-  Text runs around every view that has a
-  ``SwiftUICore/View/textRunaround(_:outset:side:flow:isInverted:ignoresHoles:minimumLineWidth:)``, or around the lines of the
-  text in one that has a ``SwiftUICore/View/textRunaround(_:outset:side:flow:minimumLineWidth:)``.
+  Text runs around every view that has a `textFlowsAround`: around its box, a shape, the outline of a picture, or the lines of
+  the text in it.
 - Describe a whole page as a ``PageLayout`` and show it with ``LayoutCanvas`` in SwiftUI or ``LayoutCanvasView`` in UIKit.
   People can rearrange it with their fingers.
 - Set a page with a ``PageComposer`` to print it, to draw it anywhere else, or to find out where its text goes.
 
 ```swift
 let page = PageLayout(size: CGSize(width: 612, height: 792), items: [
-    .text("article", frame: CGRect(x: 36, y: 36, width: 540, height: 720), columns: 2),
-    .picture("pear", Picture(pear, clippingPath: .alphaChannel()),
-             frame: CGRect(x: 200, y: 260, width: 220, height: 290)),
+    .text(id: "article", frame: CGRect(x: 36, y: 36, width: 540, height: 720), columns: 2),
+    .picture(id: "pear", image: pear, frame: CGRect(x: 200, y: 260, width: 220, height: 290),
+             clippingPath: .alphaChannel()),
 ], stories: [
-    Story("body", text: article, frames: ["article"], wrapping: .optimal),
+    PageStory(id: "body", text: article, frames: ["article"], wrapping: .optimal),
 ])
 ```
 
@@ -35,18 +34,18 @@ let page = PageLayout(size: CGSize(width: 612, height: 792), items: [
 
 - ``TextFlow``
 - ``TextFlowFrame``
-- ``SwiftUICore/View/textRunaround(_:outset:side:flow:isInverted:ignoresHoles:minimumLineWidth:)``
-- ``SwiftUICore/View/textRunaround(outlineOf:tracing:outset:side:flow:isInverted:ignoresHoles:minimumLineWidth:)``
-- ``SwiftUICore/View/textRunaround(_:outset:side:flow:minimumLineWidth:)``
-- ``TextLines``
+- ``SwiftUICore/View/textFlowsAround(_:outset:side:behavior:isInverted:ignoresHoles:minimumTextWidth:)``
+- ``SwiftUICore/View/textFlowsAround(outlineOf:tracing:outset:side:behavior:isInverted:ignoresHoles:minimumTextWidth:)``
+- ``SwiftUICore/View/textFlowsAround(_:outset:side:behavior:minimumTextWidth:)``
+- ``Runaround/Lines``
 
 ### Pages
 
 - ``PageLayout``
 - ``PageItem``
-- ``TextFrame``
-- ``Picture``
-- ``Story``
+- ``PageItem/TextFrame``
+- ``PageItem/Picture``
+- ``PageStory``
 
 ### Showing and editing a page
 

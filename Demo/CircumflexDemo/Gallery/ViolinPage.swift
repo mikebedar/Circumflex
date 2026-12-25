@@ -5,19 +5,19 @@ import UIKit
 enum ViolinPage {
     static let paper = UIImage.plain(UIColor(red: 0.965, green: 0.945, blue: 0.910, alpha: 1))
     static let layout = PageLayout(size: CGSize(width: 638, height: 850), items: [
-        .text("title", frame: CGRect(x: 50, y: 52, width: 226, height: 122)),
-        .text("standfirst", frame: CGRect(x: 384, y: 62, width: 202, height: 80)),
-        .text("essay", frame: CGRect(x: 52, y: 189.5, width: 534, height: 588), columns: 2, gutter: 31),
-        .picture("violin", Picture(Violin.image, clippingPath: .alphaChannel()), frame: violin,
-                 runaround: Runaround(.clippingPath, outset: 12.5, minimumLineWidth: 45)),
+        .text(id: "title", frame: CGRect(x: 50, y: 52, width: 226, height: 122)),
+        .text(id: "standfirst", frame: CGRect(x: 384, y: 62, width: 202, height: 80)),
+        .text(id: "essay", frame: CGRect(x: 52, y: 189.5, width: 534, height: 588), columns: 2, gutter: 31),
+        .picture(id: "violin", image: Violin.image, frame: violin, clippingPath: .alphaChannel(),
+                 runaround: Runaround(.clippingPath, outset: 12.5, minimumTextWidth: 45)),
     ], stories: [
-        Story("title", text: .styled("What the wood remembers", italic(38), leading: 38), frames: ["title"],
-              wrapping: TextWrapping(.balanced)),
-        Story("standfirst", text: .styled("Nearly five hundred years old, and nobody has found anything to add.", italic(14),
-                                          leading: 18, color: .clay, alignment: .right),
-              frames: ["standfirst"], wrapping: TextWrapping(.balanced)),
-        Story("essay", text: .prose(essay, UIFont(name: "Cochin", size: 11.3)!, leading: 14), frames: ["essay"],
-              wrapping: .bookish),
+        PageStory(id: "title", text: .styled("What the wood remembers", italic(38), leading: 38), frames: ["title"],
+                  wrapping: TextWrapping(.balanced)),
+        PageStory(id: "standfirst", text: .styled("Nearly five hundred years old, and nobody has found anything to add.",
+                                                  italic(14), leading: 18, color: .clay, alignment: .right),
+                  frames: ["standfirst"], wrapping: TextWrapping(.balanced)),
+        PageStory(id: "essay", text: .prose(essay, UIFont(name: "Cochin", size: 11.3)!, leading: 14), frames: ["essay"],
+                  wrapping: .bookish),
     ])
 
     /// In the middle of the page, and almost as tall.

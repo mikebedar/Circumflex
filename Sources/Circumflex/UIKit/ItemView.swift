@@ -31,7 +31,7 @@ class ItemView: UIView {
         guard !isHidden else { return }
         bounds.size = item.box.size
         center = CGPoint(x: item.frame.midX, y: item.frame.midY)
-        transform = item.rotation == 0 ? .identity : CGAffineTransform(rotationAngle: item.rotation)
+        transform = item.radians == 0 ? .identity : CGAffineTransform(rotationAngle: item.radians)
     }
 
     /// Shakes the item from side to side, as if to say no.
@@ -97,7 +97,7 @@ class ItemView: UIView {
 
 extension PageItem {
     /// Whether the item is somewhere it can be shown. UIKit stops an app that puts a view at a place that isn't a number.
-    var canBeShown: Bool { frame.canBeShown && abs(rotation) < 1e9 }
+    var canBeShown: Bool { frame.canBeShown && abs(radians) < 1e9 }
 
     /// All of the page that the item can take up. Its image can be larger than its box, and its columns can be outside it.
     var extent: CGRect {

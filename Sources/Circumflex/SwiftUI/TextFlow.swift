@@ -2,16 +2,17 @@ import SwiftUI
 
 /// Text that flows through a SwiftUI layout.
 ///
-/// Put a ``TextFlowFrame`` wherever there should be text, among pictures and anything else you like, in stacks, grids or
-/// however you'd lay them out. The text fills the first frame, carries on in the next one, and runs around every view that
-/// has a ``SwiftUICore/View/textRunaround(_:outset:side:flow:isInverted:ignoresHoles:minimumLineWidth:)``:
+/// Put a ``TextFlowFrame`` wherever there should be text, among pictures and anything else you like. The text fills the first
+/// frame, carries on in the next one, and runs around every view that has a
+/// ``SwiftUICore/View/textFlowsAround(_:outset:side:behavior:isInverted:ignoresHoles:minimumTextWidth:)``. Lay your views out in
+/// stacks, grids or whatever you like. Those that you put straight into a flow lie on top of each other, as in a `ZStack`.
 ///
 ///     TextFlow(story) {
 ///         HStack(spacing: 24) {
 ///             TextFlowFrame(columns: 2)
 ///             VStack {
 ///                 Image(uiImage: amphora).resizable().scaledToFit()
-///                     .textRunaround(outlineOf: amphora)
+///                     .textFlowsAround(outlineOf: amphora)
 ///                     .offset(drag)
 ///                 TextFlowFrame()
 ///             }
@@ -30,7 +31,7 @@ import SwiftUI
 /// whatever it's part of: a button, a `NavigationLink`, or a flow or a frame that has a gesture. What the text runs around
 /// keeps its own touches, even behind a frame.
 ///
-/// In a `ScrollView` or a `List`, a frame is as tall as its text needs. Put the scroll view around the flow, because nothing
+/// In a `ScrollView` or a `List`, frames are as tall as the text needs. Put the scroll view around the flow, because nothing
 /// inside a flow cuts its text off.
 ///
 /// A flow inside another keeps its frames to itself, but what's in the way of its text is in the way of the other's too.
@@ -59,6 +60,14 @@ public struct TextFlow<Content: View>: View {
         self.init(.swiftUI(text), wrapping: wrapping, content: content)
     }
 
+    /// - Parameters:
+    ///   - text: The text, just as it is. Unlike a `Text`, a flow doesn't look it up in your app's translations.
+    ///   - wrapping: How lines are broken.
+    ///   - content: The layout the text flows through.
+    public init(_ text: String, wrapping: TextWrapping = .standard, @ViewBuilder content: () -> Content) {
+        self.init(AttributedString(text), wrapping: wrapping, content: content)
+    }
+
     private init(_ text: FlowText, wrapping: TextWrapping, content: () -> Content) {
         self.text = text
         self.wrapping = wrapping
@@ -77,10 +86,11 @@ public struct TextFlow<Content: View>: View {
     }
 
     public var body: some View {
-        let story = Story("text", text: memory.finished(text, in: environment), frames: [], wrapping: wrapping)
+        let story = PageStory(id: "text", text: memory.finished(text, in: environment), frames: [], wrapping: wrapping)
         let text = TextByItself(story, memory.textByItself), memory = memory
-        content
+        ZStack { content }
             .environment(\.textByItself, text)
+            .environment(\.frameHeights, memory.heights)
             .overlayPreferenceValue(TextFlowPart.Key.self) { parts in
                 GeometryReader { geometry in
                     let flow = memory.set(text, in: FlowPlaces(parts, in: geometry, contours: memory.composer.contours))
@@ -96,7 +106,7 @@ public struct TextFlow<Content: View>: View {
                     .accessibilityElement(children: .contain)
                     .background {
                         let whereabouts = Whereabouts(flow: PageFlow(stories: [flow.story]))
-                        Announcement(of: flow.needs.map(\.need)) { for (frame, need) in flow.needs { frame.meet(need) } }
+                        Announcement(of: flow.need) { if let need = flow.need { memory.heights.meet(need) } }
                         Announcement(of: whereabouts) { memory.report(flow.story, whereabouts, to: onFlowChange) }
                         if environment.linesAreFollowed {
                             ForEach(flow.columns, id: \.item.id) { column in
@@ -119,7 +129,7 @@ public struct TextFlow<Content: View>: View {
 private extension View {
     /// Puts a view that's as large as an item where the item is, on a page the size of what's around it.
     func placed(as item: PageItem) -> some View {
-        rotationEffect(.radians(item.rotation)).position(x: item.frame.midX, y: item.frame.midY)
+        rotationEffect(item.rotation).position(x: item.frame.midX, y: item.frame.midY)
     }
 }
 
@@ -183,9 +193,11 @@ private enum FlowText: Equatable {
 }
 
 /// What a flow remembers for as long as it's on screen, so that only what has changed is worked out again.
+@MainActor
 private final class FlowMemory {
     let composer = PageComposer()
     let textByItself = TextByItself.Composer()
+    let heights = FrameHeights()
     private var last: (given: FlowText, defaults: TextDefaults, text: NSAttributedString)?
     private var reported: Whereabouts?
     /// How many reports there have been since the app last had time for anything else.
@@ -195,7 +207,7 @@ private final class FlowMemory {
     ///
     /// If the app answers every report with a layout that sends the text somewhere else again, there's no end to it, but the app
     /// goes on working.
-    @MainActor func report(_ flow: StoryFlow, _ whereabouts: Whereabouts, to action: ((StoryFlow) -> Void)?) {
+    func report(_ flow: StoryFlow, _ whereabouts: Whereabouts, to action: ((StoryFlow) -> Void)?) {
         guard whereabouts != reported else { return }
         guard reportsAtOnce < 40 else { return DispatchQueue.main.async { self.report(flow, whereabouts, to: action) } }
         if reportsAtOnce == 0 { DispatchQueue.main.async { self.reportsAtOnce = 0 } }
@@ -210,28 +222,17 @@ private final class FlowMemory {
         let columns: [(item: PageItem, text: FrameFlow)]
         /// The same as an app hears of it.
         let story: StoryFlow
-        /// What the frames need that nobody has told how tall to be.
-        let needs: [(frame: FrameMemory, need: FrameNeed)]
+        /// What the frames need that nobody tells how tall to be.
+        let need: FrameHeights.Need?
     }
 
-    @MainActor func set(_ text: TextByItself, in places: FlowPlaces) -> Flow {
+    func set(_ text: TextByItself, in places: FlowPlaces) -> Flow {
         places.shareTouches()
-        var heights = places.frames.map(\.height), needs: [(FrameMemory, FrameNeed)] = [], isAllSet = false
-        for (index, frame) in places.frames.enumerated() {
-            guard let ownHeight = frame.ownHeight else { continue }
-            let columns = frame.part.textFrame.columns, byItself = text.height(in: frame.part.textFrame, width: frame.width)
-            let guess = frame.part.memory.last?.height ?? byItself
-            let height = isAllSet ? 0 : leastHeight(columns: columns, near: guess) { height in
-                let page = places.page(text.story, heights: heights.prefix(index) + [height])
-                return composer.compose(page).stories.first?.foot(inLast: columns).map { $0 / frame.scale }
-            }
-            needs.append((frame.part.memory, FrameNeed(extra: frame.part.extra, byItself: byItself, height: height)))
-            // In a frame that's as tall as it likes, columns are as low as they can be, even before it has been laid out again.
-            if let height, frame.part.extra != nil, abs(frame.height - ownHeight) < 0.01 { heights[index] = height }
-            isAllSet = isAllSet || height.map { $0 <= heights[index] } ?? false
+        let (heights, need) = heights.fit(places.frames, text) {
+            composer.compose(places.page(text.story, heights: $0)).stories[0]
         }
         let page = places.page(text.story, heights: heights), flow = composer.compose(page).stories[0]
-        return Flow(columns: Array(zip(page.items, flow.frames)), story: places.story(flow, heights: heights), needs: needs)
+        return Flow(columns: Array(zip(page.items, flow.frames)), story: places.story(flow, heights: heights), need: need)
     }
 
     /// The text as it's set: with UIKit's attributes, and with a font, a paragraph style and a color wherever it had none.

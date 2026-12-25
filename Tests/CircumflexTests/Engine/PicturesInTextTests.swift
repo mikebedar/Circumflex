@@ -52,12 +52,12 @@ struct PicturesInTextTests {
     @Test("It's fitted to the column that it turns out to go in, and to the indents it has there")
     func anotherColumn() throws {
         var page = PageLayout(size: CGSize(width: 600, height: 400), items: [
-            .text("wide", frame: CGRect(x: 0, y: 0, width: 300, height: 100)),
-            .text("narrow", frame: CGRect(x: 320, y: 0, width: 150, height: 300)),
+            .text(id: "wide", frame: CGRect(x: 0, y: 0, width: 300, height: 100)),
+            .text(id: "narrow", frame: CGRect(x: 320, y: 0, width: 150, height: 300)),
         ])
         // As wide as the first frame it's 200 points tall, so it doesn't fit in there.
         let text = Self.story(FittingPicture(CGSize(width: 900, height: 600))) { $0.firstLineHeadIndent = 20; $0.tailIndent = -10 }
-        page.stories = [Story("s", text: text, frames: ["wide", "narrow"])]
+        page.stories = [PageStory(id: "s", text: text, frames: ["wide", "narrow"])]
         let composer = PageComposer(), lines = composer.compose(page).stories[0].lines
         #expect(lines.count == 3 && lines[0].rect.width < 150)
         #expect(abs(lines[1].rect.minX - 20) < 0.1 && abs(lines[1].rect.width - 120) < 0.1)
@@ -187,7 +187,8 @@ struct PicturesInTextTests {
     func besideAnother() {
         let text = Self.story(FittingPicture(CGSize(width: 900, height: 300)))
         let page = PageLayout.filled(with: text, width: 300, height: 500, under: [
-            .picture("p", Picture(UIImage()), frame: CGRect(x: 200, y: 0, width: 100, height: 60), runaround: Runaround(.box)),
+            .picture(id: "p", image: UIImage(), frame: CGRect(x: 200, y: 0, width: 100, height: 60),
+                     runaround: Runaround(.box, outset: 0)),
         ])
         let story = PageComposer().compose(page).stories[0]
         #expect(!story.isOverset && story.lines.count == 3)

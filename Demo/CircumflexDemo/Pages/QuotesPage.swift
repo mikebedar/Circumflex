@@ -5,23 +5,25 @@ import UIKit
 /// the second chapter of "Walden".
 enum QuotesPage {
     static let layout = PageLayout(size: CGSize(width: 638, height: 850), items: [
-        .text("title", frame: CGRect(x: 42, y: 40, width: 554, height: 44)),
+        .text(id: "title", frame: CGRect(x: 42, y: 40, width: 554, height: 44)),
         .filled("rule", .ink, frame: CGRect(x: 42, y: 90, width: 554, height: 0.5)),
         .filled("panel", .tint, frame: CGRect(x: 331, y: 690, width: 265, height: 120)),
-        .text("chapter", frame: CGRect(x: 42, y: 108, width: 554, height: 702), columns: 2, gutter: 24),
-        .text("stream", frame: CGRect(x: 194, y: 236, width: 250, height: 252), runaround: Runaround(.lines, outset: 13)),
-        .text("detail", frame: CGRect(x: 42, y: 640, width: 150, height: 84),
+        .text(id: "chapter", frame: CGRect(x: 42, y: 108, width: 554, height: 702), columns: 2, gutter: 24),
+        .text(id: "stream", frame: CGRect(x: 194, y: 236, width: 250, height: 252), runaround: Runaround(.lines, outset: 13)),
+        .text(id: "detail", frame: CGRect(x: 42, y: 640, width: 150, height: 84),
               runaround: Runaround(.lines, outset: Edges(top: 8, bottom: 6, right: 13))),
-        .text("try", frame: CGRect(x: 331, y: 690, width: 265, height: 120), insets: Edges(top: 14, left: 14, bottom: 10, right: 14),
-              runaround: Runaround(.box, outset: 10)),
+        .text(id: "try", frame: CGRect(x: 331, y: 690, width: 265, height: 120),
+              insets: Edges(top: 14, left: 14, bottom: 10, right: 14), runaround: Runaround(.box, outset: 10)),
     ], stories: [
-        Story("title", text: .styled("Where I lived, and what I lived for", Typeface.display(34), leading: 42), frames: ["title"]),
-        Story("chapter", text: .body(chapter, size: 13.2, leading: 17) + .styled(
+        PageStory(id: "title", text: .styled("Where I lived, and what I lived for", Typeface.display(34), leading: 42),
+                  frames: ["title"]),
+        PageStory(id: "chapter", text: .body(chapter, size: 13.2, leading: 17) + .styled(
             "\nHenry David Thoreau, Walden, 1854", Typeface.italic(12), leading: 17, color: .faint, alignment: .right),
-              frames: ["chapter"], wrapping: .bookish),
-        Story("stream", text: .styled(stream, Typeface.italic(29), leading: 34, color: .clay, alignment: .center), frames: ["stream"]),
-        Story("detail", text: .styled(detail, Typeface.italic(22), leading: 26, color: .clay), frames: ["detail"]),
-        Story("try", text: .suggestions(suggestions), frames: ["try"], wrapping: .balanced),
+                  frames: ["chapter"], wrapping: .bookish),
+        PageStory(id: "stream", text: .styled(stream, Typeface.italic(29), leading: 34, color: .clay, alignment: .center),
+                  frames: ["stream"]),
+        PageStory(id: "detail", text: .styled(detail, Typeface.italic(22), leading: 26, color: .clay), frames: ["detail"]),
+        PageStory(id: "try", text: .suggestions(suggestions), frames: ["try"], wrapping: .balanced),
     ])
 
     /// Both are broken where someone reading aloud would pause.

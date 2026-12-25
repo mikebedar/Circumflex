@@ -68,23 +68,24 @@ struct RandomCopy: CustomStringConvertible {
         self.text = text
 
         let box = CGRect(x: 0, y: 0, width: chance.number(kind.width), height: chance.number(kind.height))
-        frame = PageItem.text("a", frame: box, columns: chance.count(1...2), gutter: 10)
+        frame = PageItem.text(id: "a", frame: box, columns: chance.count(1...2), gutter: 10)
         var pictures: [PageItem] = []
         if kind.hasPictures, chance.happens(0.6) || !kind.outlines.isEmpty {
             for number in 0..<chance.count(1...(kind.outlines.isEmpty ? 4 : 2)) {
                 var frame = CGRect(x: chance.number(-20...box.width), y: chance.number(-20...250),
                                    width: chance.number(10...150), height: chance.number(10...150))
-                var picture = Picture(UIImage()), runaround = Runaround(.box, minimumLineWidth: chance.number(0...40))
+                var picture = PageItem.Picture(UIImage())
+                var runaround = Runaround(.box, outset: 0, minimumTextWidth: chance.number(0...40))
                 if !kind.outlines.isEmpty {
                     frame.size = CGSize(width: chance.number(60...300), height: chance.number(60...300))
-                    picture = Picture(Artwork.photograph.image, scaling: .stretch,
-                                      clippingPath: .path(chance.pick(kind.outlines)))
+                    picture = PageItem.Picture(Artwork.photograph.image, scaling: .stretch,
+                                               clippingPath: .path(chance.pick(kind.outlines)))
                     runaround.shape = .clippingPath
                     runaround.outset = Edges(chance.number(0...10))
                     runaround.ignoresHoles = chance.happens(0.5)
                     runaround.isInverted = number == 0 && chance.happens(0.2)
                 }
-                pictures.append(.picture("\(number)", picture, frame: frame, runaround: runaround))
+                pictures.append(PageItem(id: "\(number)", frame: frame, runaround: runaround, content: .picture(picture)))
             }
         }
         self.pictures = pictures
@@ -106,7 +107,7 @@ struct RandomCopy: CustomStringConvertible {
 
     func page(_ wrapping: TextWrapping) -> PageLayout {
         PageLayout(size: frame.frame.size, items: [frame] + pictures,
-                   stories: [Story("a", text: text, frames: ["a"], wrapping: wrapping)])
+                   stories: [PageStory(id: "a", text: text, frames: ["a"], wrapping: wrapping)])
     }
 }
 

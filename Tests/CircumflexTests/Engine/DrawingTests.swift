@@ -6,8 +6,8 @@ import UIKit
 @Suite("Drawing the text")
 struct DrawingTests {
     private let page = PageLayout(size: CGSize(width: 300, height: 200),
-                                  items: [.text("a", frame: CGRect(x: 0, y: 0, width: 300, height: 200))],
-                                  stories: [Story("s", text: Sample.text(Sample.paragraphs(2)), frames: ["a"])])
+                                  items: [.text(id: "a", frame: CGRect(x: 0, y: 0, width: 300, height: 200))],
+                                  stories: [PageStory(id: "s", text: Sample.text(Sample.paragraphs(2)), frames: ["a"])])
 
     private func drawing(of flow: PageFlow) throws -> Data {
         let frame = try #require(flow[frame: "a"])
@@ -23,7 +23,8 @@ struct DrawingTests {
             let flow = composer.compose(page)
             return (flow, try drawing(of: flow))
         }
-        let empty = PageLayout(size: page.size, items: page.items, stories: [Story("s", text: NSAttributedString(), frames: ["a"])])
+        let empty = PageLayout(size: page.size, items: page.items,
+                               stories: [PageStory(id: "s", text: NSAttributedString(), frames: ["a"])])
         let blank = try drawing(of: PageComposer().compose(empty))
         #expect(atOnce != blank)
         #expect(try drawing(of: flow) == atOnce)
@@ -36,8 +37,9 @@ struct DrawingTests {
             $0.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
         }
         var page = page
-        page.items.append(.picture("p", Picture(red, clippingPath: outline.map { .path($0) }),
-                                   frame: CGRect(x: 150, y: 20, width: 150, height: 150)))
+        page.items.append(.picture(id: "p", image: red,
+                                   frame: CGRect(x: 150, y: 20, width: 150, height: 150),
+                                   clippingPath: outline.map { .path($0) }))
         return page
     }
 
@@ -94,12 +96,13 @@ struct DrawingTests {
     private static func document(sheets: Int, of size: CGSize) -> PageLayout {
         let frames = (0..<sheets).map { "sheet \($0)" }, height = size.height * CGFloat(sheets)
         var page = PageLayout(size: CGSize(width: size.width, height: height), items: frames.enumerated().map { number, id in
-            .text(id, frame: CGRect(x: 20, y: 20 + size.height * CGFloat(number), width: size.width - 40, height: size.height - 40))
+            .text(id: id,
+                  frame: CGRect(x: 20, y: 20 + size.height * CGFloat(number), width: size.width - 40, height: size.height - 40))
         })
         let red = UIGraphicsImageRenderer(size: CGSize(width: 9, height: 9)).image { UIColor.red.setFill(); $0.fill($0.format.bounds) }
-        page.items.append(.picture("p", Picture(red, scaling: .stretch),
-                                   frame: CGRect(x: 90, y: size.height - 50, width: 70, height: 100)))
-        page.stories = [Story("s", text: Sample.text(Sample.paragraphs(sheets * 3)), frames: frames)]
+        page.items.append(.picture(id: "p", image: red,
+                                   frame: CGRect(x: 90, y: size.height - 50, width: 70, height: 100), scaling: .stretch))
+        page.stories = [PageStory(id: "s", text: Sample.text(Sample.paragraphs(sheets * 3)), frames: frames)]
         return page
     }
 

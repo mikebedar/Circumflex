@@ -74,6 +74,23 @@ struct FrameHeightTests {
         }
     }
 
+    @Test("An ellipse is as tall as it has to be for the text in it, whatever is in the way of that",
+          arguments: [Surroundings.scrollView, .lazyStack, .fixedSize, .fixedSizeInList, .list], 1...3)
+    func ellipse(_ surroundings: Surroundings, columns: Int) async throws {
+        (article.columns, article.isEllipse) = (columns, true)
+        let stage = Stage(size: CGSize(width: 600, height: 900)) { surroundings(ArticleView(article: article)) }
+        let picture = CGRect(x: 150, y: 90, width: 100, height: 60)
+        var heights: [CGFloat?] = []
+        for (paragraphs, picture) in [(2, nil), (2, picture), (5, picture), (1, nil), (1, picture)] as [(Int, CGRect?)] {
+            (article.text, article.picture) = (Sample.text(Sample.paragraphs(paragraphs)), picture)
+            for _ in 1...2 { await stage.update() }
+            let name = "With \(paragraphs) paragraphs\(picture == nil ? "" : " and a picture")"
+            try expectLeastHeight(name, spare: surroundings.spare)
+            heights.append(article.sizes[0]?.height)
+        }
+        #expect(Set(heights).count == 5, "\(heights)")
+    }
+
     @Test("What's in the way of the text counts, and when it moves, grows or goes, the frame keeps up",
           arguments: [Surroundings.scrollView, .list, .fixedSizeInList], 1...3)
     func inTheWay(_ surroundings: Surroundings, columns: Int) async throws {
@@ -112,19 +129,19 @@ struct FrameHeightTests {
         #expect(Set(heights).count == 5)
         (article.text, article.picture) = (NSAttributedString(), nil)
         await stage.update()
-        #expect(article.sizes[0]?.height == 0)
+        #expect(try #require(article.sizes[0]).height < 0.01)
     }
 
     /// SwiftUI shows everything on whole pixels. That mustn't take anything from the width that the height was worked out for.
     @Test("It has room for its text at any width, even if a hair less would take another line")
     func hair() async throws {
-        let alone = TextByItself(Story("", text: article.text, frames: [], wrapping: .optimal), TextByItself.Composer())
+        let alone = TextByItself(PageStory(id: "", text: article.text, frames: [], wrapping: .optimal), TextByItself.Composer())
         let stage = Stage(size: CGSize(width: 900, height: 700)) {
             ScrollView { ArticleView(article: article).frame(width: article.width) }
         }
         var last: CGFloat = 0, widths = 0
         for width in stride(from: 200.1, to: 400, by: 0.13) {
-            let height = alone.height(in: TextFrame(), width: width)
+            let height = alone.height(in: [FrameShape(PageItem.TextFrame(), width: width)])
             defer { last = height }
             guard height < last else { continue }
             article.width = width
@@ -171,7 +188,7 @@ struct FrameHeightTests {
         let stage = Stage(size: CGSize(width: 600, height: 700)) {
             ScrollView {
                 TextFlow(article.text, wrapping: .optimal) {
-                    TextFlowFrame().overlay { if article.picture != nil { Color.red.textRunaround() } }
+                    TextFlowFrame().overlay { if article.picture != nil { Color.red.textFlowsAround() } }
                         .measured(by: article, as: 0)
                 }
                 .onFlowChange { article.flows.append($0) }
@@ -205,15 +222,16 @@ struct FrameHeightTests {
         #expect(article.sizes[0]?.height == height && article.flows.last?.oversetRange?.location == words.count + 1)
     }
 
-    @Test("In a chain, the last frame takes all the text that's left, and gives way when one before it takes more")
-    func chain() async throws {
+    @Test("In a chain, a frame takes the text that those with a height leave over, wherever it is, and gives way when they grow",
+          arguments: [true, false])
+    func chain(isLast: Bool) async throws {
         let stage = Stage(size: CGSize(width: 600, height: 700)) {
             ScrollView {
                 TextFlow(article.text, wrapping: .optimal) {
                     VStack(spacing: 0) {
-                        TextFlowFrame().frame(width: 300, height: article.height).measured(by: article, as: 0)
+                        TextFlowFrame(order: isLast ? 0 : 1).frame(width: 300, height: article.height)
+                            .measured(by: article, as: 0)
                         TextFlowFrame(columns: 2).frame(width: 400).measured(by: article, as: 1)
-                        TextFlowFrame().frame(width: 200).measured(by: article, as: 2)
                     }
                 }
                 .onFlowChange { article.flows.append($0) }
@@ -223,15 +241,13 @@ struct FrameHeightTests {
         for height in [100, 200, 40, 5000] as [CGFloat] {
             article.height = height
             await stage.update()
-            let flow = try #require(article.flows.last), last = try #require(article.sizes[1]).height
+            let flow = try #require(article.flows.last), free = try #require(article.sizes[1]).height
             #expect(!flow.isOverset && flow.lines.map(\.text).joined() == article.text.string)
-            #expect(flow.frames[1].columns.allSatisfy { $0.rect.height == last })
-            #expect((flow.frames[1].lines.map(\.rect.maxY).max() ?? 0) > last - 18)
-            // Two that aren't told how tall to be is one too many, so there's nothing left for this one.
-            #expect(article.sizes[2]?.height == 0)
-            heights.append(last)
+            let frame = flow.frames[isLast ? 1 : 0], foot = frame.lines.map(\.rect.maxY).max() ?? 0
+            #expect(frame.columns.allSatisfy { abs($0.rect.height - free) < 0.01 } && foot > free - 18)
+            heights.append(free)
         }
-        #expect(heights[2] > heights[0] && heights[0] > heights[1] && heights[1] > 0 && heights[3] == 0, "\(heights)")
+        #expect(heights[2] > heights[0] && heights[0] > heights[1] && heights[1] > 1 && heights[3] < 0.01, "\(heights)")
     }
 
     @Test("A frame that's told how tall to be after all is that tall, whether its text fits or not",
@@ -276,7 +292,7 @@ struct FrameHeightTests {
             ScrollView {
                 TextFlow(article.text, wrapping: .optimal) {
                     TextFlowFrame(columns: 2).measured(by: article, as: 0).transformEffect(change.transform)
-                        .overlay { Color.red.frame(width: 100, height: 60).textRunaround() }
+                        .overlay { Color.red.frame(width: 100, height: 60).textFlowsAround() }
                 }
                 .onFlowChange { article.flows.append($0) }
             }
@@ -310,12 +326,17 @@ struct FrameHeightTests {
         #expect(Circumflex.leastHeight(columns: columns) { _ in .nan } == 0)
     }
 
+    /// Tells frames that would be 500 points tall by themselves how tall they have to be.
+    private func meet(_ height: CGFloat?, by heights: FrameHeights) {
+        heights.meet(FrameHeights.Need(rule: heights.rule, sharers: [], stretches: [], byThemselves: 500, height: height))
+    }
+
     /// What a frame needs at each height is drawn at random, so there's no sense in it whatever.
     @Test("A frame comes to rest in a few steps, whatever its height does to what it needs", arguments: 0..<300)
     func settles(seed: UInt64) {
         var random = Seeded(seed), needs: [CGFloat: CGFloat?] = [:], steps = 0
-        let memory = FrameMemory()
-        func height() -> CGFloat { 500 + (memory.extra ?? 0) }
+        let heights = FrameHeights()
+        func height() -> CGFloat { 500 + (heights.rule.extra ?? 0) }
         func need() -> CGFloat? {
             if let known = needs[height()] { return known }
             let need = Int.random(in: 0..<20, using: &random) == 0 ? nil : CGFloat(Int.random(in: 440...560, using: &random))
@@ -323,31 +344,33 @@ struct FrameHeightTests {
             return need
         }
         while steps < 30 {
-            let extra = memory.extra
-            memory.meet(FrameNeed(extra: extra, byItself: 500, height: need()))
-            if memory.extra == extra { break }
+            let rule = heights.rule
+            meet(need(), by: heights)
+            if heights.rule == rule { break }
             steps += 1
         }
         #expect(steps <= 13)
-        if memory.extra != nil { #expect(need().map { $0 <= height() } == true, "It came to rest without being tall enough.") }
+        if heights.rule.extra != nil {
+            #expect(need().map { $0 <= height() } == true, "It came to rest without being tall enough.")
+        }
         // When something else changes, what went before doesn't matter.
         for height in [300, 700, 301] as [CGFloat] {
-            memory.meet(FrameNeed(extra: memory.extra, byItself: 500, height: height))
-            memory.meet(FrameNeed(extra: memory.extra, byItself: 500, height: height))
-            #expect(memory.extra == height - 500)
+            meet(height, by: heights)
+            meet(height, by: heights)
+            #expect(heights.rule.extra == height - 500)
         }
     }
 
     @Test("Frames that keep each other from coming to rest are stopped until the app has had time for something else")
     func stopped() async {
-        let memory = FrameMemory()
+        let heights = FrameHeights()
         func change() -> Int {
             var changes = 0
             for step in 1...1000 {
-                let extra = memory.extra, height: CGFloat = [510, 501, 502, 503][step % 4]
-                memory.meet(FrameNeed(extra: extra, byItself: 500, height: height))
-                if memory.extra != extra { changes += 1 }
-                memory.meet(FrameNeed(extra: memory.extra, byItself: 500, height: height))
+                let rule = heights.rule, height: CGFloat = [510, 501, 502, 503][step % 4]
+                meet(height, by: heights)
+                if heights.rule != rule { changes += 1 }
+                meet(height, by: heights)
             }
             return changes
         }
@@ -357,7 +380,7 @@ struct FrameHeightTests {
     }
 }
 
-private extension StoryFlow {
+extension StoryFlow {
     /// What's in the first place where another flow goes a different way, or `nil` if it's the same.
     func difference(from other: StoryFlow?) -> String? {
         guard let other else { return "there's nothing to compare it with" }
@@ -373,6 +396,7 @@ private extension StoryFlow {
 @Observable @MainActor private final class Article {
     var text = Sample.text(Sample.paragraphs(3))
     var columns = 1
+    var isEllipse = false
     var width: CGFloat = 400
     var height: CGFloat?
     /// Where it is from the top left, or how large it is if it's somewhere else.
@@ -403,7 +427,8 @@ private extension StoryFlow {
     /// Where the text goes in the same article, if its frame is told to be this tall, and its picture perhaps to be here.
     func flow(height: CGFloat, picture place: CGRect? = nil) -> StoryFlow? {
         let copy = Article()
-        (copy.text, copy.columns, copy.width, copy.height) = (text, columns, sizes[0]?.width ?? width, height)
+        (copy.text, copy.columns, copy.isEllipse) = (text, columns, isEllipse)
+        (copy.width, copy.height) = (sizes[0]?.width ?? width, height)
         (copy.picture, copy.alignment) = place == nil ? (picture, alignment) : (place, .topLeading)
         _ = Stage(size: CGSize(width: 900, height: 900)) { ArticleView(article: copy) }
         return copy.flows.last
@@ -416,9 +441,16 @@ private struct ArticleView: View {
     var body: some View {
         TextFlow(article.text, wrapping: .optimal) {
             ZStack(alignment: article.alignment) {
-                TextFlowFrame(columns: article.columns).frame(height: article.height).measured(by: article, as: 0)
+                Group {
+                    if article.isEllipse {
+                        TextFlowFrame(columns: article.columns, shape: Ellipse())
+                    } else {
+                        TextFlowFrame(columns: article.columns)
+                    }
+                }
+                .frame(height: article.height).measured(by: article, as: 0)
                 if let picture = article.picture {
-                    Color.red.frame(width: picture.width, height: picture.height).textRunaround()
+                    Color.red.frame(width: picture.width, height: picture.height).textFlowsAround()
                         .offset(x: picture.minX, y: picture.minY)
                 }
             }

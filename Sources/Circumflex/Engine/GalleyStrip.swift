@@ -133,7 +133,7 @@ struct GalleyStrip {
             let spans = obstacle.blocked(from: top + Self.tolerance, to: top + height - Self.tolerance, in: column.rect)
             guard !spans.isEmpty else { continue }
             blocked += spans
-            narrowest = max(narrowest, obstacle.minimumLineWidth)
+            narrowest = max(narrowest, obstacle.minimumTextWidth)
         }
         return indents.applied(to: blocked.gaps(in: line), least: max(narrowest, Self.tolerance))
     }

@@ -102,7 +102,7 @@ struct CanvasTouchTests {
 
     @Test("Each handle does its own thing, and only on what's selected", arguments: Handle.allCases, [0, 0.4])
     func handles(_ handle: Handle, rotation: CGFloat) throws {
-        canvas.page["picture"]?.rotation = rotation
+        canvas.page["picture"]?.radians = rotation
         let before = try #require(canvas.page["picture"])
         canvas.selection = "picture"
         canvas.layoutIfNeeded()
@@ -113,7 +113,7 @@ struct CanvasTouchTests {
         canvas.move(to: [CGPoint(x: place.x + outwards.dx * 0.31 + aside, y: place.y + outwards.dy * 0.31 - 2)])
         canvas.letGo()
         let after = try #require(canvas.page["picture"])
-        #expect((after.rotation != before.rotation) == (handle == .turn))
+        #expect((after.radians != before.radians) == (handle == .turn))
         #expect((after.frame.width > before.frame.width + 5) == (handle.edges.dx != 0))
         #expect((after.frame.height > before.frame.height + 5) == (handle.edges.dy != 0))
         #expect(sample.undoEverything() == 1 && canvas.page["picture"] == before)
@@ -137,7 +137,7 @@ struct CanvasTouchTests {
         canvas.move(to: turned)
         canvas.letGo()
         let item = try #require(canvas.page["picture"])
-        #expect(abs(item.rotation - atan2(100, 140)) < 0.001)
+        #expect(abs(item.radians - atan2(100, 140)) < 0.001)
         #expect(abs(item.frame.width - 160 * hypot(140, 100) / 80) < 0.001)
         #expect(sample.undoEverything() == 1)
     }
@@ -151,7 +151,7 @@ struct CanvasTouchTests {
             (CGRect(x: 200, y: 690, width: 100, height: 100), .pi),
         ] {
             canvas.page["picture"]?.frame = frame
-            canvas.page["picture"]?.rotation = rotation
+            canvas.page["picture"]?.radians = rotation
             let place = try #require(canvas.position(of: .turn))
             #expect(canvas.bounds.contains(place), "\(frame)")
             #expect(canvas.handle(at: place) == .turn, "\(frame)")
@@ -161,7 +161,7 @@ struct CanvasTouchTests {
     @Test("A pointer over a handle shows the ways it goes", arguments: Handle.allCases)
     func pointer(_ handle: Handle) throws {
         canvas.page["picture"]?.frame = CGRect(x: 200, y: 200, width: 120, height: 120)
-        canvas.page["picture"]?.rotation = 0.4
+        canvas.page["picture"]?.radians = 0.4
         canvas.selection = "picture"
         let place = try #require(canvas.position(of: handle)), angle = try #require(canvas.direction(of: handle))
         // Straight out from the middle, except for the one that goes around it.
@@ -369,14 +369,14 @@ struct CanvasTouchTests {
     /// A page with a story that doesn't fit its frame, two empty frames, a frame with other text, and a picture.
     private var linkable: PageLayout {
         PageLayout(size: TouchSample.pageSize, items: [
-            .text("full", frame: CGRect(x: 20, y: 20, width: 200, height: 100), insets: 12),
-            .text("empty", frame: CGRect(x: 320, y: 20, width: 200, height: 300)),
-            .text("spare", frame: CGRect(x: 320, y: 420, width: 200, height: 300)),
-            .text("other", frame: CGRect(x: 20, y: 420, width: 200, height: 100)),
-            .picture("picture", Picture(.scene), frame: CGRect(x: 20, y: 600, width: 100, height: 100)),
+            .text(id: "full", frame: CGRect(x: 20, y: 20, width: 200, height: 100), insets: 12),
+            .text(id: "empty", frame: CGRect(x: 320, y: 20, width: 200, height: 300)),
+            .text(id: "spare", frame: CGRect(x: 320, y: 420, width: 200, height: 300)),
+            .text(id: "other", frame: CGRect(x: 20, y: 420, width: 200, height: 100)),
+            .picture(id: "picture", image: .scene, frame: CGRect(x: 20, y: 600, width: 100, height: 100)),
         ], stories: [
-            Story("long", text: Sample.text(Sample.paragraphs(3)), frames: ["full"]),
-            Story("short", text: Sample.text("Another story."), frames: ["other"]),
+            PageStory(id: "long", text: Sample.text(Sample.paragraphs(3)), frames: ["full"]),
+            PageStory(id: "short", text: Sample.text("Another story."), frames: ["other"]),
         ])
     }
 
@@ -467,11 +467,11 @@ struct CanvasTouchTests {
     }
 
     @Test("The clipping path editor lies over the selected picture, and stays there",
-          arguments: [Picture.Scaling.fit, .fill, .stretch])
-    func editor(scaling: Picture.Scaling) throws {
-        var page = PageLayout.newspaper(picture: Picture(.scene, scaling: scaling, clippingPath: .ellipse))
+          arguments: [PageItem.Picture.Scaling.fit, .fill, .stretch])
+    func editor(scaling: PageItem.Picture.Scaling) throws {
+        var page = PageLayout.newspaper(picture: PageItem.Picture(.scene, scaling: scaling, clippingPath: .ellipse))
         page["picture"]?.frame.size.height = 90
-        page["picture"]?.rotation = 0.5
+        page["picture"]?.radians = 0.5
         let sample = CanvasSample(page, scale: 0.7), canvas = sample.canvas
         canvas.tool = .clippingPath
         canvas.layoutIfNeeded()
@@ -486,7 +486,7 @@ struct CanvasTouchTests {
         func check() throws {
             canvas.layoutIfNeeded()
             let item = try #require(canvas.page["picture"])
-            let image = Picture(.scene, scaling: scaling).imageRect(in: item.frame.size)
+            let image = PageItem.Picture(.scene, scaling: scaling).imageRect(in: item.frame.size)
             let expected = [(image.minX, image.minY), (image.maxX, image.minY), (image.maxX, image.maxY),
                             (image.minX, image.maxY)].map { x, y in
                 item.place(x / item.frame.width * 2 - 1, y / item.frame.height * 2 - 1).applying(canvas.pageTransform)
@@ -510,8 +510,8 @@ struct CanvasTouchTests {
 
     @Test("With one picture's outline open, a tap on another picture opens that one's, and a tap anywhere else changes nothing")
     func nextPicture() throws {
-        canvas.page.items.append(.picture("other", Picture(.scene, clippingPath: .path(.rectangle)),
-                                          frame: CGRect(x: 40, y: 480, width: 120, height: 90)))
+        canvas.page.items.append(.picture(id: "other", image: .scene,
+                                          frame: CGRect(x: 40, y: 480, width: 120, height: 90), clippingPath: .path(.rectangle)))
         canvas.selection = "picture"
         canvas.tool = .clippingPath
         canvas.layoutIfNeeded()
@@ -603,12 +603,12 @@ struct CanvasTouchTests {
     func elements() throws {
         let image = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).image { _ in }
         image.accessibilityLabel = "The sun over a hill"
-        canvas.page["described"] = .picture("described", Picture(image), frame: CGRect(x: 0, y: 0, width: 20, height: 20))
-        canvas.page["bare"] = .text("bare", frame: CGRect(x: 0, y: 0, width: 20, height: 20))
+        canvas.page["described"] = .picture(id: "described", image: image, frame: CGRect(x: 0, y: 0, width: 20, height: 20))
+        canvas.page["bare"] = .text(id: "bare", frame: CGRect(x: 0, y: 0, width: 20, height: 20))
         let caption = NSMutableAttributedString(attributedString: Sample.text("As drawn: "))
         caption.append(NSAttributedString(attachment: NSTextAttachment(image: image)))
-        canvas.page["caption"] = .text("caption", frame: CGRect(x: 0, y: 0, width: 200, height: 60))
-        canvas.page.stories.append(Story("caption", text: caption, frames: ["caption"]))
+        canvas.page["caption"] = .text(id: "caption", frame: CGRect(x: 0, y: 0, width: 200, height: 60))
+        canvas.page.stories.append(PageStory(id: "caption", text: caption, frames: ["caption"]))
         canvas.selection = "picture"
         canvas.layoutIfNeeded()
         let items = canvas.pageView.items

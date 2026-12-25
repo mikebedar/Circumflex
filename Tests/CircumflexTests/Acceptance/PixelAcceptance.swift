@@ -13,7 +13,7 @@ struct PixelAcceptance {
         let storage = NSTextContentStorage(), manager = NSTextLayoutManager()
         let container = NSTextContainer(size: CGSize(width: size.width + 20 / 1024, height: 0))
         let own = NSMutableAttributedString(attributedString: text)
-        for paragraph in Manuscript(Story(text: text, frames: [])).paragraphs where paragraph.range.length > 0 {
+        for paragraph in Manuscript(PageStory(text: text, frames: [])).paragraphs where paragraph.range.length > 0 {
             guard let style = paragraph.style.mutableCopy() as? NSMutableParagraphStyle else { continue }
             // It has ideas of its own about where a paragraph should end, and the package leaves that to its wrapping modes.
             style.lineBreakStrategy = []
@@ -68,12 +68,15 @@ struct PixelAcceptance {
                 context.clear(column.insetBy(dx: -slack, dy: -slack))
             }
             context.concatenate(frame.toPage.inverted())
-            for other in page.items[(item + 1)...] where other.runaround != nil && other.runaround?.isInverted == false {
+            let front = page.items[(item + 1)...].filter { $0.runaround != nil && $0.runaround?.isInverted == false }
+            for other in front + frame.edge {
                 guard let outline = KeepOut.Outline.edge(of: other, blocks[other.id]) else { continue }
                 context.saveGState()
                 context.concatenate(other.toPage)
                 context.beginTransparencyLayer(auxiliaryInfo: nil)
                 context.addPath(outline)
+                // Everything around a frame's own shape is out of bounds, and only what's inside anything else.
+                if other.runaround?.isInverted == true { context.addRect(CGRect(x: -2000, y: -2000, width: 5000, height: 5000)) }
                 context.fillPath(using: .evenOdd)
                 // As much again is taken off its edge.
                 context.setBlendMode(.clear)
@@ -130,14 +133,14 @@ struct PixelAcceptance {
     @Test("Text that's kept inside a picture stays on its pixels, as closely as they're traced",
           arguments: ["disc", "ring", "pear"])
     func inside(name: String) {
-        let tracing = ClippingPath.Tracing(), size = CGSize(width: 330, height: 260)
+        let smoothness: CGFloat = 0.003, size = CGSize(width: 330, height: 260)
         let page = PageLayout.filled(with: Copy.shortWords(2500, size: 8), width: 420, height: 400, under: [
-            .picture("picture", Picture(Artwork.named[name]!.image, scaling: .stretch),
-                     frame: CGRect(origin: CGPoint(x: 45, y: 70), size: size), rotation: 0.7,
-                     runaround: Runaround(.contour(.alphaChannel(tracing)), isInverted: true, ignoresHoles: false,
-                                          minimumLineWidth: 8)),
+            .picture(id: "picture", image: Artwork.named[name]!.image,
+                     frame: CGRect(origin: CGPoint(x: 45, y: 70), size: size), rotation: .radians(0.7), scaling: .stretch,
+                     runaround: Runaround(.contour(.alphaChannel(smoothness: smoothness)), outset: 0, isInverted: true,
+                                          ignoresHoles: false, minimumTextWidth: 8)),
         ])
-        let ink = Ink.text(of: page, proofread(page, name)), stray = tracing.smoothness * size.width
+        let ink = Ink.text(of: page, proofread(page, name)), stray = smoothness * size.width
         let outside = ink.overlap(with: Self.beyond(stray + 0.5, of: page.items[1], on: page))
         #expect(ink.most > 0.5 && outside.amount < 0.25, "there's ink outside the \(name) at \(outside.place)")
     }
@@ -146,7 +149,7 @@ struct PixelAcceptance {
     func bothSides(outset: CGFloat) throws {
         let frame = CGRect(x: 140, y: 90, width: 200, height: 220)
         let page = PageLayout.filled(with: Copy.shortWords(1500), width: 480, height: 400, under: [
-            .picture("picture", Picture(Artwork.photograph.image, scaling: .stretch, clippingPath: .ellipse), frame: frame,
+            .picture(id: "picture", image: Artwork.photograph.image, frame: frame, scaling: .stretch, clippingPath: .ellipse,
                      runaround: Runaround(.clippingPath, outset: Edges(outset))),
         ])
         let flow = PageComposer().compose(page), ink = Ink.text(of: page, flow), lines = flow.stories[0].lines

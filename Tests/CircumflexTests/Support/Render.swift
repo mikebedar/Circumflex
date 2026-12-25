@@ -44,7 +44,7 @@ enum Render {
     }
 
     /// Draws what shows of a picture: its image where the scaling puts it, cut off by its box and by its clipping path.
-    static func draw(_ picture: Picture?, in size: CGSize, _ context: CGContext) {
+    static func draw(_ picture: PageItem.Picture?, in size: CGSize, _ context: CGContext) {
         guard let picture, let image = picture.image.cgImage else { return }
         let rect = picture.imageRect(in: size)
         context.saveGState()

@@ -10,8 +10,12 @@ extension ClippingPath {
     public func outline(of image: UIImage) -> UnitPath {
         switch self {
         case .path(let drawn): drawn
-        case .alphaChannel(let tracing): ImageTracer(image, seesColor: false)?.outline(tracing) ?? UnitPath()
-        case .nonWhiteAreas(let tracing): ImageTracer(image, seesColor: true)?.outline(tracing) ?? UnitPath()
+        case .alphaChannel(let threshold, let noise, let smoothness):
+            ImageTracer(image, seesColor: false)?.outline(threshold: threshold, noise: noise, smoothness: smoothness)
+                ?? UnitPath()
+        case .nonWhiteAreas(let threshold, let noise, let smoothness):
+            ImageTracer(image, seesColor: true)?.outline(threshold: threshold, noise: noise, smoothness: smoothness)
+                ?? UnitPath()
         }
     }
 }
@@ -103,14 +107,14 @@ struct ImageTracer {
         return distances
     }
 
-    func outline(_ tracing: ClippingPath.Tracing) -> UnitPath {
+    func outline(threshold: CGFloat, noise: CGFloat, smoothness: CGFloat) -> UnitPath {
         // However low the threshold, a pixel with nothing in it isn't there.
-        var contours = contours(at: min(255, max(0.5, tracing.threshold * 255))).map { (points: $0, area: abs($0.signedArea)) }
-        contours.removeAll { $0.area < tracing.noise * CGFloat(width * height) }
+        var contours = contours(at: min(255, max(0.5, threshold * 255))).map { (points: $0, area: abs($0.signedArea)) }
+        contours.removeAll { $0.area < noise * CGFloat(width * height) }
         if contours.count > Self.mostContours {
             contours = Array(contours.sorted { $0.area > $1.area }.prefix(Self.mostContours))
         }
-        let path = CGMutablePath(), tolerance = tracing.smoothness * CGFloat(max(width, height))
+        let path = CGMutablePath(), tolerance = smoothness * CGFloat(max(width, height))
         for (points, area) in contours {
             // Something thin would lose its shape if its outline strayed by more than part of its thickness. And pixels don't say
             // where an edge is to better than about a quarter of one.

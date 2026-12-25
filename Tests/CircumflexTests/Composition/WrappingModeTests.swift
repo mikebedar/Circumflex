@@ -14,15 +14,16 @@ struct WrappingModeTests {
             let copy = RandomCopy(seed: seed, .init(words: words, hasPictures: false, hasMixedSizes: self == .mixedSizes,
                                                     hasSpacing: false, alignments: [.left, .center]))
             func frame(_ width: CGFloat, _ height: CGFloat, _ obstacles: [Obstacle] = []) -> FlowFrame {
-                FlowFrame(id: "\(width)", size: CGSize(width: width, height: height), textFrame: TextFrame(),
+                FlowFrame(id: "\(width)", size: CGSize(width: width, height: height), textFrame: PageItem.TextFrame(),
                           obstacles: obstacles)
             }
             let paragraph = Paragraph(copy.text, at: 0, wrapping: TextWrapping(mode))
             let frames = switch self {
             case .plain, .mixedSizes: [frame(330, 2000)]
             case .besideABox:
-                [frame(330, 2000, [Obstacle(.picture("p", Picture(UIImage()), frame: Self.box, runaround: Runaround(.box)),
-                                            over: .text("a", frame: CGRect(x: 0, y: 0, width: 330, height: 2000)),
+                [frame(330, 2000, [Obstacle(.picture(id: "p", image: UIImage(), frame: Self.box,
+                                                     runaround: Runaround(.box, outset: 0)),
+                                            over: .text(id: "a", frame: CGRect(x: 0, y: 0, width: 330, height: 2000)),
                                             contours: ContourCache())].compactMap { $0 })]
             case .inTwoFrames: [frame(330, 70), frame(210, 2000)]
             }
@@ -160,9 +161,9 @@ struct WrappingModeTests {
             let text = Sample.text(words.joined(separator: " "), font: font) { $0.alignment = .justified }
             let box = CGRect(x: chance.number(5.5...8.5) * font.pointSize, y: 0, width: width, height: chance.number(80...260))
             let frame = CGRect(x: 0, y: 0, width: width, height: 2000)
-            let picture = PageItem.picture("p", Picture(UIImage()), frame: box, runaround: Runaround(.box))
-            let page = PageLayout(size: frame.size, items: [.text("a", frame: frame), picture],
-                                  stories: [Story("a", text: text, frames: ["a"], wrapping: TextWrapping(.optimal))])
+            let picture = PageItem.picture(id: "p", image: UIImage(), frame: box, runaround: Runaround(.box, outset: 0))
+            let page = PageLayout(size: frame.size, items: [.text(id: "a", frame: frame), picture],
+                                  stories: [PageStory(id: "a", text: text, frames: ["a"], wrapping: TextWrapping(.optimal))])
             let lines = PageComposer().compose(page).stories[0].lines
             for (line, next) in zip(lines, lines.dropFirst()) where line.rect.minY < box.maxY {
                 count += 1
@@ -189,28 +190,31 @@ struct WrappingModeTests {
             ("justified-hyphens-hanging", .justified, TextWrapping(hyphenates: true, hangsPunctuation: true)),
         ] {
             for hasPicture in [false, true] {
-                var items: [PageItem] = [], stories: [Story] = []
+                var items: [PageItem] = [], stories: [PageStory] = []
                 for (column, mode) in TextWrapping.Mode.allCases.enumerated() {
                     var wrapping = options
                     wrapping.mode = mode
                     let x = 24 + CGFloat(column) * 230
-                    items.append(.text("h\(column)", frame: CGRect(x: x, y: 40, width: 200, height: 110)))
-                    items.append(.text("b\(column)", frame: CGRect(x: x, y: 160, width: 200, height: 690)))
-                    items.append(.text("t\(column)", frame: CGRect(x: x, y: 14, width: 200, height: 20)))
+                    items.append(.text(id: "h\(column)", frame: CGRect(x: x, y: 40, width: 200, height: 110)))
+                    items.append(.text(id: "b\(column)", frame: CGRect(x: x, y: 160, width: 200, height: 690)))
+                    items.append(.text(id: "t\(column)", frame: CGRect(x: x, y: 14, width: 200, height: 20)))
                     if hasPicture {
-                        items.append(.picture("p\(column)", Picture(UIImage(), clippingPath: .path(.ellipse)),
+                        items.append(.picture(id: "p\(column)", image: UIImage(),
                                               frame: CGRect(x: x + 100, y: 300, width: 130, height: 150),
+                                              clippingPath: .path(.ellipse),
                                               runaround: Runaround(.contour(.path(.ellipse)), outset: 8)))
                     }
                     let bold = UIFont(name: "Georgia-Bold", size: 19)!, small = UIFont.systemFont(ofSize: 11)
-                    stories.append(Story("h\(column)", text: Sample.text(headline, font: bold) {
+                    stories.append(PageStory(id: "h\(column)", text: Sample.text(headline, font: bold) {
                         $0.alignment = column % 2 == 0 ? .left : .center
                     }, frames: ["h\(column)"], wrapping: wrapping))
-                    stories.append(Story("b\(column)", text: Sample.text(body, font: UIFont(name: "Georgia", size: 11.5)!) {
+                    stories.append(PageStory(id: "b\(column)",
+                                             text: Sample.text(body, font: UIFont(name: "Georgia", size: 11.5)!) {
                         $0.alignment = alignment
                         $0.firstLineHeadIndent = 12
                     }, frames: ["b\(column)"], wrapping: wrapping))
-                    stories.append(Story("t\(column)", text: Sample.text(mode.rawValue, font: small), frames: ["t\(column)"]))
+                    stories.append(PageStory(id: "t\(column)", text: Sample.text(mode.rawValue, font: small),
+                                             frames: ["t\(column)"]))
                 }
                 let page = PageLayout(size: CGSize(width: 940, height: 870), items: items, stories: stories)
                 Render.save(Render.proof(of: page, PageComposer().compose(page)),

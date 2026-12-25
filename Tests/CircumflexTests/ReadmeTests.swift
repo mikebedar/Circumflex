@@ -11,16 +11,14 @@ private struct Article: View {
 
     var body: some View {
         TextFlow(story, wrapping: .optimal) {
-            ZStack {
-                TextFlowFrame(columns: 2, gutter: 20)
-                Image(uiImage: amphora)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 180)
-                    .textRunaround(outlineOf: amphora, outset: 14)
-                    .position(place)
-                    .gesture(DragGesture().onChanged { place = $0.location })
-            }
+            TextFlowFrame(columns: 2, gutter: 20)
+            Image(uiImage: amphora)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 180)
+                .textFlowsAround(outlineOf: amphora, outset: 14)
+                .position(place)
+                .gesture(DragGesture().onChanged { place = $0.location })
         }
     }
 }
@@ -32,14 +30,12 @@ private struct Essay: View {
 
     var body: some View {
         TextFlow(story, wrapping: .optimal) {
-            ZStack {
-                TextFlowFrame(columns: 2, gutter: 28)
-                Text(quote)
-                    .font(.title.italic())
-                    .multilineTextAlignment(.center)
-                    .frame(width: 280)
-                    .textRunaround(.lines, outset: 16)
-            }
+            TextFlowFrame(columns: 2, gutter: 28)
+            Text(quote)
+                .font(.title.italic())
+                .multilineTextAlignment(.center)
+                .frame(width: 280)
+                .textFlowsAround(.lines, outset: 16)
         }
     }
 }
@@ -52,23 +48,21 @@ private struct OtherEssay: View {
 
     var body: some View {
         TextFlow(story, wrapping: .optimal) {
-            ZStack {
-                TextFlowFrame(columns: 2, gutter: 28)
-                Group {
-                    if isBalanced {
-                        TextFlow(ReadmeTests.red(quote), wrapping: .balanced) { TextFlowFrame() }
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        TextField("Quote", text: $quote, axis: .vertical)
-                            .background(alignment: .center) { Text(quote.isEmpty ? "Quote" : quote).hidden() }
-                            .foregroundStyle(.red)
-                    }
+            TextFlowFrame(columns: 2, gutter: 28)
+            Group {
+                if isBalanced {
+                    TextFlow(ReadmeTests.red(quote), wrapping: .balanced) { TextFlowFrame() }
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    TextField("Quote", text: $quote, axis: .vertical)
+                        .background(alignment: .center) { Text(quote.isEmpty ? "Quote" : quote).hidden() }
+                        .foregroundStyle(.red)
                 }
-                .font(.title.italic())
-                .multilineTextAlignment(.center)
-                .frame(width: 280)
-                .textRunaround(.lines, outset: 16)
             }
+            .font(.title.italic())
+            .multilineTextAlignment(.center)
+            .frame(width: 280)
+            .textFlowsAround(.lines, outset: 16)
         }
     }
 }
@@ -79,15 +73,15 @@ private struct Editor: View {
 
     init(guitar: UIImage, headline: AttributedString, article: AttributedString) {
         var page = PageLayout(size: CGSize(width: 612, height: 792), items: [
-            .text("headline", frame: CGRect(x: 36, y: 36, width: 540, height: 80)),
-            .text("left", frame: CGRect(x: 36, y: 130, width: 340, height: 626), columns: 2),
-            .text("right", frame: CGRect(x: 396, y: 330, width: 180, height: 426)),
-            .picture("guitar", Picture(guitar, clippingPath: .alphaChannel()),
-                     frame: CGRect(x: 200, y: 260, width: 260, height: 260)),
+            .text(id: "headline", frame: CGRect(x: 36, y: 36, width: 540, height: 80)),
+            .text(id: "left", frame: CGRect(x: 36, y: 130, width: 340, height: 626), columns: 2),
+            .text(id: "right", frame: CGRect(x: 396, y: 330, width: 180, height: 426)),
+            .picture(id: "guitar", image: guitar, frame: CGRect(x: 200, y: 260, width: 260, height: 260),
+                     clippingPath: .alphaChannel()),
         ])
         page.stories = [
-            Story("title", text: headline, frames: ["headline"], wrapping: .balanced),
-            Story("body", text: article, frames: ["left", "right"], wrapping: .optimal),
+            PageStory(id: "title", text: headline, frames: ["headline"], wrapping: .balanced),
+            PageStory(id: "body", text: article, frames: ["left", "right"], wrapping: .optimal),
         ]
         _page = State(initialValue: page)
     }
@@ -173,9 +167,9 @@ struct ReadmeTests {
         page["guitar"]?.runaround = Runaround(.clippingPath, outset: 16, side: .largest)
         page[story: "body"]?.wrapping = TextWrapping(.optimal, hyphenates: true, hangsPunctuation: true)
         let quote = Self.red("Time is but the stream I go a-fishing in")
-        page.items.append(.text("quote", frame: CGRect(x: 106, y: 560, width: 200, height: 120),
-                                runaround: Runaround(.lines, outset: 12)))
-        page.stories.append(Story("quote", text: quote, frames: ["quote"], wrapping: .balanced))
+        page.items.append(.text(id: "quote", frame: CGRect(x: 106, y: 560, width: 200, height: 120),
+                                runaround: Runaround(.lines)))
+        page.stories.append(PageStory(id: "quote", text: quote, frames: ["quote"], wrapping: .balanced))
         canvas.page = page
         canvas.layoutIfNeeded()
         #expect(canvas.flow[frame: "left"]?.columns.count == 3)
@@ -183,6 +177,13 @@ struct ReadmeTests {
         let lines = try #require(canvas.flow[frame: "quote"]).lines.map { $0.rect.offsetBy(dx: 106, dy: 560) }
         #expect(!lines.isEmpty && around.contains { $0.intersects(CGRect(x: 106, y: 560, width: 200, height: 120)) })
         #expect(!around.contains { text in lines.contains { $0.insetBy(dx: -11, dy: 0).intersects(text) } })
+
+        page["right"]?.textFrame = PageItem.TextFrame(insets: 8, shape: .ellipse)
+        canvas.page = page
+        canvas.layoutIfNeeded()
+        let oval = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: 180, height: 426), transform: nil)
+        let within = try #require(canvas.flow[frame: "right"]).lines.map { CGPath(rect: $0.rect, transform: nil) }
+        #expect(within.count > 10 && within.allSatisfy { $0.subtracting(oval).isEmpty })
 
         page["right"] = nil
         page["left"]?.frame.size.height = 200

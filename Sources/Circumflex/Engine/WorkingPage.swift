@@ -9,7 +9,7 @@ struct WorkingPage {
     private(set) var items: [PageItem]
     /// Every story, and the frames it flows through, by where they are in `items`. A frame belongs to the first story that has
     /// it.
-    let chains: [(story: Story, frames: [Int])]
+    let chains: [(story: PageStory, frames: [Int])]
     /// The order that the stories are set in, by where they are in `chains`.
     private(set) var order: [Int] = []
     /// What text goes around in place of ``Runaround/Shape/lines``, in the frames where that's known.
@@ -22,7 +22,7 @@ struct WorkingPage {
 
     init(_ page: PageLayout, _ contours: ContourCache) {
         let places = Dictionary(page.items.enumerated().map { ($1.id, $0) }) { first, _ in first }
-        var chains: [(story: Story, frames: [Int])] = [], known: Set<Story.ID> = [], owners: [Int: Int] = [:]
+        var chains: [(story: PageStory, frames: [Int])] = [], known: Set<PageStory.ID> = [], owners: [Int: Int] = [:]
         for story in page.stories where known.insert(story.id).inserted {
             let frames = story.frames.compactMap { id -> Int? in
                 guard let index = places[id], page.items[index].textFrame != nil, owners[index] == nil else { return nil }

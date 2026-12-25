@@ -7,8 +7,8 @@ import UIKit
 struct ColumnsAcceptance {
     private static let line = Sample.georgia.ascender - Sample.georgia.descender + Sample.georgia.leading
 
-    private static func page(_ frame: TextFrame, _ text: NSAttributedString = Copy.shortWords(1500), width: CGFloat = 700,
-                             height: CGFloat = 200) -> PageLayout {
+    private static func page(_ frame: PageItem.TextFrame, _ text: NSAttributedString = Copy.shortWords(1500),
+                             width: CGFloat = 700, height: CGFloat = 200) -> PageLayout {
         .filled(with: text, width: width, height: height, frame)
     }
 
@@ -16,7 +16,7 @@ struct ColumnsAcceptance {
           arguments: 1...8)
     func fillInTurn(count: Int) throws {
         for (gutter, insets) in [(14, 0), (0, 0), (31.5, Edges(top: 5, left: 20, bottom: 30, right: 3))] as [(CGFloat, Edges)] {
-            let page = Self.page(TextFrame(columns: count, gutter: gutter, insets: insets))
+            let page = Self.page(PageItem.TextFrame(columns: count, gutter: gutter, insets: insets))
             let columns = proofread(page, "\(gutter) between them").stories[0].frames[0].columns
             let width = (700 - insets.left - insets.right - gutter * CGFloat(count - 1)) / CGFloat(count)
             let foot = 200 - insets.bottom
@@ -34,7 +34,8 @@ struct ColumnsAcceptance {
 
     @Test("There's no ink in the gutters or the insets, and it comes right up to both", arguments: [1, 2, 3, 5])
     func gutters(count: Int) throws {
-        let page = Self.page(TextFrame(columns: count, gutter: 22, insets: Edges(top: 12, left: 25, bottom: 40, right: 9)))
+        let page = Self.page(PageItem.TextFrame(columns: count, gutter: 22,
+                                                insets: Edges(top: 12, left: 25, bottom: 40, right: 9)))
         let flow = PageComposer().compose(page), ink = Ink.text(of: page, flow)
         for column in flow.stories[0].frames[0].columns {
             let inked = try #require(ink.bounds(in: column.rect.insetBy(dx: -11, dy: -12)))
@@ -53,7 +54,7 @@ struct ColumnsAcceptance {
                          .init(.english, 90)]).text
         var before: [Int: PageFlow] = [:]
         for count in [1, 2, 3, 4, 5, 6, 7, 8, 5, 2, 1] {
-            let page = Self.page(TextFrame(columns: count, gutter: 10), text, height: 420)
+            let page = Self.page(PageItem.TextFrame(columns: count, gutter: 10), text, height: 420)
             let problems = PageScript.complaints(about: page, composer, proofreader)
             #expect(problems.isEmpty, "\(count) columns: \(problems.first?.description ?? "")")
             let flow = composer.compose(page), story = flow.stories[0]
@@ -80,7 +81,7 @@ struct ColumnsAcceptance {
         let first = (string as NSString).paragraphRange(for: NSRange(location: 0, length: 0))
         let style = Sample.text(" ") { $0.baseWritingDirection = direction }.attributes(at: 0, effectiveRange: nil)
         text.addAttributes(style, range: first)
-        let page = Self.page(TextFrame(columns: 2), text), flow = proofread(page), frame = flow.stories[0].frames[0]
+        let page = Self.page(PageItem.TextFrame(columns: 2), text), flow = proofread(page), frame = flow.stories[0].frames[0]
         #expect(frame.columns.map(\.rect.minX) == (isRight ? [357, 0] : [0, 357]))
         #expect(frame.columns[1].lines.isEmpty)
         // It's there to be seen as well.
@@ -92,10 +93,11 @@ struct ColumnsAcceptance {
     func fromTheRight(kind: Copy.Kind, count: Int) {
         let story = [Copy.Paragraph(kind, 130, seed: 3), .init(kind, 150, seed: 4), .init(kind, 170, seed: 5)]
         let start: [PageEdit] = [
-            .add(.text("first", frame: CGRect(x: 30, y: 40, width: 340, height: 230), columns: count, gutter: 18)),
-            .add(.text("second", frame: CGRect(x: 400, y: 60, width: 330, height: 300), columns: count, gutter: 18)),
-            .add(.picture("picture", Picture(Artwork.disc.image, clippingPath: .alphaChannel()),
-                          frame: CGRect(x: 690, y: 90, width: 110, height: 110), runaround: Runaround(.clippingPath, outset: 8))),
+            .add(.text(id: "first", frame: CGRect(x: 30, y: 40, width: 340, height: 230), columns: count, gutter: 18)),
+            .add(.text(id: "second", frame: CGRect(x: 400, y: 60, width: 330, height: 300), columns: count, gutter: 18)),
+            .add(.picture(id: "picture", image: Artwork.disc.image,
+                          frame: CGRect(x: 690, y: 90, width: 110, height: 110), clippingPath: .alphaChannel(),
+                          runaround: Runaround(.clippingPath, outset: 8))),
             .write("story", Copy(story)), .place("story", in: ["first", "second"]),
         ]
         // The picture goes across both frames, and they're moved, resized and divided on its way. Then a line of English turns it
@@ -103,7 +105,7 @@ struct ColumnsAcceptance {
         var steps = (1...12).map { [PageEdit.move("picture", to: CGPoint(x: 690 - 60 * $0, y: 90 + 7 * $0))] }
         steps[2].append(.resize("first", to: CGSize(width: 300, height: 260)))
         steps[5].append(.move("second", to: CGPoint(x: 360, y: 80)))
-        steps[8].append(.divide("second", TextFrame(columns: 5 - count, gutter: 18)))
+        steps[8].append(.divide("second", PageItem.TextFrame(columns: 5 - count, gutter: 18)))
         let english = Copy([.init(.english, 6)] + story)
         let whole = PageScript(start: start, steps: steps + [[.write("story", english)], [.write("story", Copy(story))]])
         follow(whole)
@@ -126,7 +128,7 @@ struct ColumnsAcceptance {
     func tooNarrow(width: CGFloat, count: Int, gutter: CGFloat) {
         let composer = PageComposer(), text = Copy.english(60).text
         func page(_ width: CGFloat) -> PageLayout {
-            Self.page(TextFrame(columns: count, gutter: gutter), text, width: width, height: 900)
+            Self.page(PageItem.TextFrame(columns: count, gutter: gutter), text, width: width, height: 900)
         }
         let wide = composer.compose(page(700)), narrow = composer.compose(page(width))
         #expect(!wide.stories[0].isOverset)
@@ -139,7 +141,8 @@ struct ColumnsAcceptance {
     func spaceBefore() {
         // Paragraphs of a line each with 30 between them, in columns that have room for two.
         let text = Sample.text("One\nTwo\nThree\nFour\nFive") { $0.paragraphSpacingBefore = 30 }
-        let columns = proofread(Self.page(TextFrame(columns: 3), text, height: 2 * Self.line + 31)).stories[0].frames[0].columns
+        let page = Self.page(PageItem.TextFrame(columns: 3), text, height: 2 * Self.line + 31)
+        let columns = proofread(page).stories[0].frames[0].columns
         #expect(columns.map { $0.lines.map { ($0.rect.minY * 100).rounded() / 100 } } == [[0, 45.91], [0, 45.91], [0]])
     }
 }

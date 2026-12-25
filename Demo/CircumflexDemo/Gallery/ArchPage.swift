@@ -5,18 +5,19 @@ import UIKit
 enum ArchPage {
     static let paper = UIImage.plain(UIColor(red: 0.945, green: 0.940, blue: 0.938, alpha: 1))
     static let layout = PageLayout(size: CGSize(width: 638, height: 850), items: [
-        .text("title", frame: CGRect(x: 38, y: 56, width: 560, height: 270)),
-        .text("left", frame: CGRect(x: 48, y: 236, width: 260, height: 351)),
-        .text("right", frame: CGRect(x: 330, y: 236, width: 260, height: 372)),
-        .text("air", frame: CGRect(x: 316, y: 604, width: 226, height: 140)),
-        .picture("shoe", Picture(Shoe.image), frame: CGRect(x: 8, y: 372, width: 620, height: 620 * 0.62),
-                 runaround: Runaround(.contour(Shoe.outline), outset: 13, minimumLineWidth: 58)),
+        .text(id: "title", frame: CGRect(x: 38, y: 56, width: 560, height: 270)),
+        .text(id: "left", frame: CGRect(x: 48, y: 236, width: 260, height: 351)),
+        .text(id: "right", frame: CGRect(x: 330, y: 236, width: 260, height: 372)),
+        .text(id: "air", frame: CGRect(x: 316, y: 604, width: 226, height: 140)),
+        .picture(id: "shoe", image: Shoe.image, frame: CGRect(x: 8, y: 372, width: 620, height: 620 * 0.62),
+                 runaround: Runaround(.contour(Shoe.outline), outset: 13, minimumTextWidth: 58)),
     ], stories: [
-        Story("title", text: .styled("Arch", UIFont(name: "Didot", size: 190)!, leading: 176, tracking: -6), frames: ["title"]),
-        Story("essay", text: .prose(essay, bodoni("Book"), leading: 15.2, color: .black),
-              frames: ["left", "right"], wrapping: .bookish),
-        Story("air", text: .styled(air, bodoni("BookIta"), leading: 14.5, color: red), frames: ["air"],
-              wrapping: TextWrapping(.optimal)),
+        PageStory(id: "title", text: .styled("Arch", UIFont(name: "Didot", size: 190)!, leading: 176, tracking: -6),
+                  frames: ["title"]),
+        PageStory(id: "essay", text: .prose(essay, bodoni("Book"), leading: 15.2, color: .black),
+                  frames: ["left", "right"], wrapping: .bookish),
+        PageStory(id: "air", text: .styled(air, bodoni("BookIta"), leading: 14.5, color: red), frames: ["air"],
+                  wrapping: TextWrapping(.optimal)),
     ])
 
     private static let red = UIColor(red: 0.74, green: 0.03, blue: 0.09, alpha: 1)

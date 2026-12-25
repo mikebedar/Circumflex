@@ -69,18 +69,19 @@ struct CanvasScrollingTests {
           arguments: ["a letter", "columns", "a picture while it's cut out"])
     func reaching(_ what: String) {
         var page = PageLayout(size: CGSize(width: 300, height: 2600)), seen: ClosedRange<CGFloat>
-        page.stories = [Story("s", text: Sample.text(Sample.paragraphs(9)), frames: ["a"])]
+        page.stories = [PageStory(id: "s", text: Sample.text(Sample.paragraphs(9)), frames: ["a"])]
         switch what {
         case "columns":
-            page.items = [.text("a", frame: CGRect(x: 10, y: 1400, width: 280, height: 50),
+            page.items = [.text(id: "a", frame: CGRect(x: 10, y: 1400, width: 280, height: 50),
                                 insets: Edges(top: -850, left: 0, bottom: 0, right: 0))]
             seen = 200...1400
         case "a letter":
-            page.items = [.text("a", frame: CGRect(x: 10, y: 1400, width: 280, height: 1000))]
+            page.items = [.text(id: "a", frame: CGRect(x: 10, y: 1400, width: 280, height: 1000))]
             seen = 200...1200
         default:
-            let tall = Picture(.black(CGSize(width: 100, height: 1000)), scaling: .fill)
-            page.items = [.picture("a", tall, frame: CGRect(x: 100, y: 1000, width: 100, height: 50))]
+            let tall = PageItem.Picture(.black(CGSize(width: 100, height: 1000)), scaling: .fill)
+            page.items = [PageItem(id: "a", frame: CGRect(x: 100, y: 1000, width: 100, height: 50),
+                                   runaround: Runaround(.clippingPath, outset: 12), content: .picture(tall))]
             seen = 200...1500
         }
         let sample = ScrollSample(page), whole = LayoutCanvasView(page: page)
@@ -110,7 +111,7 @@ struct CanvasScrollingTests {
         var page = PageLayout.document(sheets: 6)
         // An arrow that goes past sheets that neither of its ends is on, and frames that text could go on to.
         page.stories[0].frames.swapAt(1, 5)
-        page.items += (0..<6).map { .text("\($0)", frame: CGRect(x: 40, y: 400 * $0 + 340, width: 90, height: 50)) }
+        page.items += (0..<6).map { .text(id: "\($0)", frame: CGRect(x: 40, y: 400 * $0 + 340, width: 90, height: 50)) }
         let sample = ScrollSample(page), whole = LayoutCanvasView(page: page)
         whole.traitOverrides.displayScale = 2
         whole.updateTraitsIfNeeded()
@@ -137,8 +138,8 @@ struct CanvasScrollingTests {
     func memory(sheets: Int, zoom: CGFloat) {
         var page = PageLayout.document(sheets: sheets)
         // A letter that reaches so far makes no difference to all the others.
-        page.items.append(.text("giant", frame: CGRect(x: 10, y: 100, width: 280, height: 300)))
-        page.stories.append(Story("giant", text: giant, frames: ["giant"]))
+        page.items.append(.text(id: "giant", frame: CGRect(x: 10, y: 100, width: 280, height: 300)))
+        page.stories.append(PageStory(id: "giant", text: giant, frames: ["giant"]))
         let sample = ScrollSample(page)
         sample.scroll.setZoomScale(zoom, animated: false)
         for part in [0, 0.5, 1] {

@@ -28,8 +28,8 @@ struct HangingPunctuationTests {
         init(_ language: Language, _ alignment: NSTextAlignment, _ wrapping: TextWrapping) {
             let text = NSMutableAttributedString(attributedString: Sample.text(language.text) { $0.alignment = alignment })
             func page() -> PageLayout {
-                PageLayout(size: CGSize(width: 223, height: 700), items: [.text("a", frame: Self.column)],
-                           stories: [Story("a", text: text, frames: ["a"], wrapping: wrapping)])
+                PageLayout(size: CGSize(width: 223, height: 700), items: [.text(id: "a", frame: Self.column)],
+                           stories: [PageStory(id: "a", text: text, frames: ["a"], wrapping: wrapping)])
             }
             let flow = PageComposer().compose(page())
             (lines, all) = (flow.stories[0].lines, Ink.text(of: page(), flow))
@@ -88,8 +88,9 @@ struct HangingPunctuationTests {
     func share(string: String, share: CGFloat) throws {
         let text = Sample.text(string) { $0.alignment = .right }, mark = Sample.text(String(string.suffix(1))).size().width
         let page = PageLayout(size: CGSize(width: 100, height: 40),
-                              items: [.text("a", frame: CGRect(x: 0, y: 0, width: 80, height: 40))],
-                              stories: [Story("a", text: text, frames: ["a"], wrapping: TextWrapping(hangsPunctuation: true))])
+                              items: [.text(id: "a", frame: CGRect(x: 0, y: 0, width: 80, height: 40))],
+                              stories: [PageStory(id: "a", text: text, frames: ["a"],
+                                                  wrapping: TextWrapping(hangsPunctuation: true))])
         let line = try #require(PageComposer().compose(page).stories[0].lines.first)
         #expect(abs(line.rect.maxX - 80 - share * mark) < 0.1, "\(line.rect.maxX - 80) of \(mark) hangs")
     }

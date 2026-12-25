@@ -21,9 +21,8 @@ step. It doesn't follow each fin, which would make it restless, but a smooth lin
 very moment from the bend in its back. Gaps that are too narrow to read stay empty, so no word is ever stranded.
 
 ```swift
-.picture("carp", Picture(koi.image()), frame: koi.frame,
-         runaround: Runaround(.contour(.path(koi.outline)), outset: 14, side: .largest,
-                              minimumLineWidth: 122))
+.picture(id: "carp", image: koi.image(), frame: koi.frame,
+         runaround: Runaround(.contour(.path(koi.outline)), outset: 14, side: .largest, minimumTextWidth: 122))
 ```
 
 [KoiPage.swift](../Demo/CircumflexDemo/Gallery/KoiPage.swift) · [Koi.swift](../Demo/CircumflexDemo/Art/Koi.swift)
@@ -36,9 +35,9 @@ Nobody drew a whale here. It's where the text is: the opening of *Moby-Dick* run
 runaround turned inside out. The eye is a hole in it. The breath is four small frames of a line each, turned.
 
 ```swift
-.picture("whale", Picture(Whale.eye), frame: CGRect(x: 38, y: 68, width: 820, height: 433),
-         runaround: Runaround(.contour(.path(Whale.outline)), isInverted: true,
-                              ignoresHoles: false, minimumLineWidth: 11))
+.picture(id: "whale", image: Whale.eye, frame: CGRect(x: 38, y: 68, width: 820, height: 433),
+         runaround: Runaround(.contour(.path(Whale.outline)), outset: 0, isInverted: true,
+                              ignoresHoles: false, minimumTextWidth: 11))
 ```
 
 [WhalePage.swift](../Demo/CircumflexDemo/Gallery/WhalePage.swift) · [Whale.swift](../Demo/CircumflexDemo/Art/Whale.swift)
@@ -60,8 +59,8 @@ One frame with two columns, and a violin between them. The outline is traced fro
 nothing to draw: waist, corners, scroll and pegs are all in it.
 
 ```swift
-.picture("violin", Picture(Violin.image, clippingPath: .alphaChannel()), frame: violin,
-         runaround: Runaround(.clippingPath, outset: 12.5, minimumLineWidth: 45))
+.picture(id: "violin", image: Violin.image, frame: violin, clippingPath: .alphaChannel(),
+         runaround: Runaround(.clippingPath, outset: 12.5, minimumTextWidth: 45))
 ```
 
 [ViolinPage.swift](../Demo/CircumflexDemo/Gallery/ViolinPage.swift) · [Violin.swift](../Demo/CircumflexDemo/Art/Violin.swift)
@@ -93,7 +92,7 @@ for the watch and for every link of its chain. The Mouse's tale was in the shape
 when all of it had to be done by hand. Here it's a text frame that other text runs around, bend by bend.
 
 ```swift
-.text("tale", frame: tale.frame,
+.text(id: "tale", frame: tale.frame,
       runaround: Runaround(.contour(.path(tale.outline)), outset: 14, side: .right))
 ```
 

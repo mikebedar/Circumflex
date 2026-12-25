@@ -4,7 +4,7 @@ import UIKit
 
 @Suite("What an item closes to text")
 struct ObstacleTests {
-    private static let frame = PageItem.text("text", frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+    private static let frame = PageItem.text(id: "text", frame: CGRect(x: 0, y: 0, width: 300, height: 300))
     private static let column = CGRect(x: 0, y: 0, width: 300, height: 300)
     private static let box = CGRect(x: 100, y: 100, width: 100, height: 100)
 
@@ -13,10 +13,10 @@ struct ObstacleTests {
         $0.fill(CGRect(x: 0, y: 0, width: 2, height: 1))
     }
 
-    private func obstacle(_ runaround: Runaround, clip: ClippingPath? = nil, scaling: Picture.Scaling = .stretch,
+    private func obstacle(_ runaround: Runaround, clip: ClippingPath? = nil, scaling: PageItem.Picture.Scaling = .stretch,
                           in box: CGRect = box, turned: CGFloat = 0, over frame: PageItem = frame) -> Obstacle? {
-        let picture = Picture(Self.image, scaling: scaling, clippingPath: clip)
-        let item = PageItem.picture("item", picture, frame: box, rotation: turned, runaround: runaround)
+        let picture = PageItem.Picture(Self.image, scaling: scaling, clippingPath: clip)
+        let item = PageItem(id: "item", frame: box, rotation: .radians(turned), runaround: runaround, content: .picture(picture))
         return Obstacle(item, over: frame, contours: ContourCache())
     }
 
@@ -48,8 +48,8 @@ struct ObstacleTests {
         for outset in [Edges(6), Edges(top: 2, left: 14, bottom: 9, right: 0)] {
             for ignoresHoles in [true, false] {
                 let runaround = Runaround(.contour(.path(path)), outset: outset, ignoresHoles: ignoresHoles)
-                let item = PageItem.picture("item", Picture(Self.image), frame: CGRect(x: 40, y: 50, width: 210, height: 180),
-                                            rotation: turn, runaround: runaround)
+                let item = PageItem.picture(id: "item", image: Self.image, frame: CGRect(x: 40, y: 50, width: 210, height: 180),
+                                            rotation: .radians(turn), runaround: runaround)
                 let scene = Scene(item, over: Self.frame)
                 #expect(scene.problems() == [], "\(scene)")
             }
@@ -87,7 +87,7 @@ struct ObstacleTests {
         #expect(obstacle(Runaround(.box, outset: 8), clip: .ellipse) == box)
         // There's nothing to trace in text, and it has no clipping path.
         for shape in [Runaround.Shape.clippingPath, .contour(.alphaChannel()), .contour(.nonWhiteAreas())] {
-            let item = PageItem.text("item", frame: Self.box, runaround: Runaround(shape, outset: 8))
+            let item = PageItem.text(id: "item", frame: Self.box, runaround: Runaround(shape, outset: 8))
             #expect(Obstacle(item, over: Self.frame, contours: ContourCache()) == box)
         }
     }
@@ -95,36 +95,36 @@ struct ObstacleTests {
     @Test("What a picture's box cuts off doesn't push text, but an outline drawn for the text counts in full")
     func outsideTheBox() throws {
         // The picture fills its box, so half of it hangs out on either side: from 50 to 250.
-        let shown = try #require(obstacle(Runaround(.clippingPath), clip: .ellipse, scaling: .fill))
+        let shown = try #require(obstacle(Runaround(.clippingPath, outset: 0), clip: .ellipse, scaling: .fill))
         #expect(abs(shown.left - 100) < 0.001 && abs(shown.right - 200) < 0.001)
-        let traced = try #require(obstacle(Runaround(.contour(.alphaChannel())), scaling: .fill))
+        let traced = try #require(obstacle(Runaround(.contour(.alphaChannel()), outset: 0), scaling: .fill))
         #expect(abs(traced.left - 100) < 0.001 && abs(traced.right - 200) < 0.001)
-        let drawn = try #require(obstacle(Runaround(.contour(.ellipse)), scaling: .fill))
+        let drawn = try #require(obstacle(Runaround(.contour(.ellipse), outset: 0), scaling: .fill))
         #expect(abs(drawn.left - 50) < 0.02 && abs(drawn.right - 250) < 0.02)
         // It fits its box, so there's nothing in the top and bottom quarters.
-        let fitted = try #require(obstacle(Runaround(.contour(.alphaChannel())), scaling: .fit))
+        let fitted = try #require(obstacle(Runaround(.contour(.alphaChannel()), outset: 0), scaling: .fit))
         #expect(abs(fitted.top - 125) < 0.001 && abs(fitted.bottom - 175) < 0.001)
     }
 
-    @Test("An outline with nothing inside it closes nothing", arguments: [false, true], Runaround.Flow.allCases)
-    func nothingInside(isInverted: Bool, flow: Runaround.Flow) {
+    @Test("An outline with nothing inside it closes nothing", arguments: [false, true], Runaround.Behavior.allCases)
+    func nothingInside(isInverted: Bool, behavior: Runaround.Behavior) {
         let there = CGPoint(x: 0.2, y: 0.3), back = CGPoint(x: 0.8, y: 0.6)
         let all: [[UnitPath.Element]] = [[], [.move(there)], [.move(there), .line(back)],
                                          [.move(there), .line(back), .line(there), .close]]
         for elements in all {
             for shape in [Runaround.Shape.clippingPath, .contour(.path(UnitPath(elements: elements)))] {
-                let runaround = Runaround(shape, outset: 12, flow: flow, isInverted: isInverted)
+                let runaround = Runaround(shape, outset: 12, behavior: behavior, isInverted: isInverted)
                 #expect(obstacle(runaround, clip: .path(UnitPath(elements: elements))) == nil)
             }
         }
         let clear = UIGraphicsImageRenderer(size: CGSize(width: 9, height: 9)).image { _ in }
-        let item = PageItem.picture("item", Picture(clear, clippingPath: .alphaChannel()), frame: Self.box,
-                                    runaround: Runaround(.clippingPath, outset: 12, flow: flow, isInverted: isInverted))
+        let item = PageItem.picture(id: "item", image: clear, frame: Self.box, clippingPath: .alphaChannel(),
+                                    runaround: Runaround(.clippingPath, outset: 12, behavior: behavior, isInverted: isInverted))
         #expect(Obstacle(item, over: Self.frame, contours: ContourCache()) == nil)
         // Something with no width or no height has nothing inside it either.
         for size in [CGSize(width: 0, height: 100), CGSize(width: 100, height: 0), .zero] {
             for shape in [Runaround.Shape.box, .clippingPath, .contour(.ellipse), .contour(.alphaChannel())] {
-                let runaround = Runaround(shape, outset: 12, flow: flow, isInverted: isInverted)
+                let runaround = Runaround(shape, outset: 12, behavior: behavior, isInverted: isInverted)
                 #expect(obstacle(runaround, in: CGRect(origin: Self.box.origin, size: size)) == nil, "\(size), \(shape)")
             }
         }
@@ -141,8 +141,9 @@ struct ObstacleTests {
     @Test("An item reaches as far across the page as what it closes, or as its shape if text has to stay inside it")
     func reach() throws {
         func reach(_ runaround: Runaround?, turned: CGFloat = 0) -> CGRect? {
-            let picture = Picture(Self.image, scaling: .stretch)
-            let item = PageItem.picture("item", picture, frame: Self.box, rotation: turned, runaround: runaround)
+            let picture = PageItem.Picture(Self.image, scaling: .stretch)
+            let item = PageItem(id: "item", frame: Self.box, rotation: .radians(turned), runaround: runaround,
+                                content: .picture(picture))
             return Obstacle.reach(of: item, contours: ContourCache())
         }
         let uneven = Edges(top: 1, left: 2, bottom: 3, right: 4)
@@ -179,18 +180,18 @@ struct ObstacleTests {
         #expect(!isInReach(), "\(scene)")
         #expect(Obstacle(scene.item, over: scene.frame, contours: contours, margin: margin) == nil, "\(scene)")
         // An inverted one doesn't count in a frame that its shape isn't over.
-        if runaround.isInverted { runaround = Runaround(runaround.shape, ignoresHoles: runaround.ignoresHoles) }
+        if runaround.isInverted { runaround = Runaround(runaround.shape, outset: 0, ignoresHoles: runaround.ignoresHoles) }
         scene.item.runaround = runaround
         let truth = BruteForce(scene.item, over: scene.frame)
         #expect(!truth.isSurelyClosed(truth.region(at: wide.minX, from: 0, to: wide.maxY, in: wide, .right)), "\(scene)")
     }
 
     @Test("Something beside a frame counts if it's near enough, but it closes nothing in the columns",
-          arguments: Runaround.Flow.allCases, Runaround.Side.allCases)
-    func beside(flow: Runaround.Flow, side: Runaround.Side) throws {
+          arguments: Runaround.Behavior.allCases, Runaround.Side.allCases)
+    func beside(behavior: Runaround.Behavior, side: Runaround.Side) throws {
         // It's 20 points to the right of the frame.
-        let item = PageItem.picture("item", Picture(Self.image), frame: Self.box.offsetBy(dx: 220, dy: 0),
-                                    runaround: Runaround(.box, side: side, flow: flow))
+        let item = PageItem.picture(id: "item", image: Self.image, frame: Self.box.offsetBy(dx: 220, dy: 0),
+                                    runaround: Runaround(.box, outset: 0, side: side, behavior: behavior))
         #expect(Obstacle(item, over: Self.frame, contours: ContourCache(), margin: 19) == nil)
         let near = try #require(Obstacle(item, over: Self.frame, contours: ContourCache(), margin: 21))
         #expect(near.blocked(from: 120, to: 132, in: Self.column) == [])
@@ -202,9 +203,9 @@ struct ObstacleTests {
         let needle = ClippingPath.path(Shapes.polygon([
             CGPoint(x: -0.5, y: 0.49), CGPoint(x: 0.9, y: 0.5), CGPoint(x: -0.5, y: 0.51),
         ]))
-        let whole = try #require(obstacle(Runaround(.contour(needle))))
+        let whole = try #require(obstacle(Runaround(.contour(needle), outset: 0)))
         #expect(abs(whole.left - 50) < 0.001 && abs(whole.right - 190) < 0.05)
-        let cut = try #require(obstacle(Runaround(.clippingPath), clip: needle))
+        let cut = try #require(obstacle(Runaround(.clippingPath, outset: 0), clip: needle))
         #expect(abs(cut.left - 100) < 0.001 && abs(cut.right - whole.right) < 0.001)
     }
 
@@ -214,7 +215,8 @@ struct ObstacleTests {
     func backAlongItself(corners: [(Int, Int)]) {
         let size = CGFloat(corners.map { max($0.0, $0.1) }.max() ?? 1)
         let outline = Shapes.polygon(corners.map { CGPoint(x: CGFloat($0.0) / size, y: CGFloat($0.1) / size) })
-        let item = PageItem.picture("item", Picture(Self.image), frame: Self.box, runaround: Runaround(.contour(.path(outline))))
+        let item = PageItem.picture(id: "item", image: Self.image, frame: Self.box,
+                                    runaround: Runaround(.contour(.path(outline)), outset: 0))
         #expect(Scene(item, over: Self.frame).problems() == [])
     }
 
@@ -226,7 +228,7 @@ struct ObstacleTests {
             tiles.addRect(CGRect(x: CGFloat(tile % across) * side, y: CGFloat(tile / across) * side, width: side, height: side))
         }
         let path = ClippingPath.path(UnitPath(tiles, in: Shapes.unit)), box = CGRect(x: 40, y: 50, width: 210, height: 180)
-        let item = PageItem.picture("item", Picture(Self.image), frame: box, rotation: dice.pick([0, 0.4]),
+        let item = PageItem.picture(id: "item", image: Self.image, frame: box, rotation: .radians(dice.pick([0, 0.4])),
                                     runaround: Runaround(.contour(path), outset: 5, isInverted: true, ignoresHoles: false))
         #expect(Scene(item, over: Self.frame).problems() == [], "Seed \(seed)")
     }
@@ -244,7 +246,7 @@ struct ObstacleTests {
         var dice = Dice(1)
         for (lines, isSolid) in [(800, false), (1200, true)] {
             let scribble = Shapes.polygon((0..<lines).map { _ in dice.point() })
-            let obstacle = try #require(obstacle(Runaround(.contour(.path(scribble)))))
+            let obstacle = try #require(obstacle(Runaround(.contour(.path(scribble)), outset: 0)))
             let spans = obstacle.blocked(from: obstacle.top + 1, to: obstacle.top + 2, in: Self.column)
             let isClosedAllAlong = spans.count == 1 && spans[0].width > obstacle.right - obstacle.left - 0.01
             #expect(isClosedAllAlong == isSolid, "\(lines) lines")
@@ -254,7 +256,7 @@ struct ObstacleTests {
     @Test("The line that can be drawn around what's closed is where text stops", arguments: 0..<60)
     func edge(seed: Int) throws {
         var scene = Scene(seed: seed), dice = Dice(seed), runaround = try #require(scene.item.runaround)
-        (runaround.flow, runaround.side) = (.beside, .both)
+        (runaround.behavior, runaround.side) = (.beside, .both)
         scene.item.runaround = runaround
         let contours = ContourCache(), page = CGRect(origin: .zero, size: scene.frame.frame.size)
         guard let obstacle = Obstacle(scene.item, over: scene.frame, contours: contours) else { return }
@@ -276,7 +278,7 @@ struct ObstacleTests {
     @Test("If text goes where there's most room, that's the roomier side, and the same one all the way down", arguments: 0..<30)
     func roomierSide(seed: Int) throws {
         var scene = Scene(seed: seed)
-        scene.item.runaround?.flow = .beside
+        scene.item.runaround?.behavior = .beside
         scene.item.runaround?.isInverted = false
         func obstacle(_ side: Runaround.Side) -> Obstacle? {
             scene.item.runaround?.side = side
@@ -297,15 +299,15 @@ struct ObstacleTests {
     }
 
     @Test("A picture that borders on a column leaves it alone, whatever rounding does",
-          arguments: Runaround.Flow.allCases, Runaround.Side.allCases)
-    func borders(flow: Runaround.Flow, side: Runaround.Side) {
+          arguments: Runaround.Behavior.allCases, Runaround.Side.allCases)
+    func borders(behavior: Runaround.Behavior, side: Runaround.Side) {
         var dice = Dice(1)
         let drawn = UnitPath(CGPath(rect: Shapes.unit, transform: nil), in: Shapes.unit)
         for page in 0..<200 {
             let size = CGSize(width: dice.number(200...600), height: dice.number(200...600))
             let turn = dice.pick([0, .pi / 2, .pi, dice.number(-3...3)])
-            let frame = PageItem.text("text", frame: CGRect(origin: dice.point(-40...40), size: size), rotation: turn, columns: 3,
-                                      insets: Edges(dice.number(0...20)))
+            let frame = PageItem.text(id: "text", frame: CGRect(origin: dice.point(-40...40), size: size),
+                                      rotation: .radians(turn), columns: 3, insets: Edges(dice.number(0...20)))
             let columns = frame.textFrame!.columnRects(in: size), y = columns[0].minY
             // The box, the edge of the picture and the outline that was drawn around it are all the same.
             let shape = [Runaround.Shape.box, .contour(.alphaChannel()), .contour(.path(drawn))][page % 3]
@@ -315,7 +317,8 @@ struct ObstacleTests {
             for (place, bordering) in [(between, [columns[0], columns[2]]), (above, columns)] {
                 let middle = CGPoint(x: place.midX, y: place.midY).applying(frame.placement.toPage)
                 let box = CGRect(origin: middle, size: place.size).offsetBy(dx: -place.width / 2, dy: -place.height / 2)
-                guard let obstacle = obstacle(Runaround(shape, side: side, flow: flow), in: box, turned: turn, over: frame)
+                guard let obstacle = obstacle(Runaround(shape, outset: 0, side: side, behavior: behavior), in: box, turned: turn,
+                                              over: frame)
                 else { continue }
                 for column in bordering { #expect(obstacle.blocked(from: y + 60, to: y + 72, in: column) == [], "Page \(page)") }
             }
@@ -324,12 +327,12 @@ struct ObstacleTests {
 
     @Test("Text only jumps in the columns that something is in")
     func jumping() throws {
-        let frame = PageItem.text("text", frame: CGRect(x: 0, y: 0, width: 300, height: 300), columns: 2,
+        let frame = PageItem.text(id: "text", frame: CGRect(x: 0, y: 0, width: 300, height: 300), columns: 2,
                                   insets: Edges(top: 60, left: 0, bottom: 0, right: 0))
         let columns = try #require(frame.textFrame).columnRects(in: frame.frame.size)
         let whole = columns.map { [Span($0.minX, $0.maxX)] }
-        func blocked(_ flow: Runaround.Flow, _ box: CGRect, from y: CGFloat) -> [[Span]] {
-            let obstacle = obstacle(Runaround(.contour(.ellipse), outset: 5, flow: flow), in: box, over: frame)
+        func blocked(_ behavior: Runaround.Behavior, _ box: CGRect, from y: CGFloat) -> [[Span]] {
+            let obstacle = obstacle(Runaround(.contour(.ellipse), outset: 5, behavior: behavior), in: box, over: frame)
             return columns.map { obstacle?.blocked(from: y, to: y + 12, in: $0) ?? [] }
         }
         // Over the space above the columns, as a heading would be.
@@ -355,8 +358,8 @@ struct ObstacleTests {
             #expect(abs(foot - 205) < 0.001, "The foot of the box")
         }
         #expect(next(Runaround(.box, outset: 5), below: 60) == .infinity, "It isn't in the way there")
-        #expect(try abs(#require(next(Runaround(ellipse, outset: 5, flow: .jumpOver), below: 120)) - 205) < 0.001)
-        #expect(next(Runaround(ellipse, outset: 5, flow: .jumpToNextColumn), below: 120) == .infinity)
+        #expect(try abs(#require(next(Runaround(ellipse, outset: 5, behavior: .jumpOver), below: 120)) - 205) < 0.001)
+        #expect(next(Runaround(ellipse, outset: 5, behavior: .jumpToNextColumn), below: 120) == .infinity)
         #expect(try abs(#require(next(Runaround(ellipse, outset: 5), below: 100)) - 150) < 0.1, "The widest place")
         #expect(next(Runaround(ellipse, outset: 5), below: 170) == 171, "There's more with every step")
         // It can stop on the way, but not go past.
@@ -378,11 +381,11 @@ struct ObstacleTests {
         guard let first = obstacle({ _ in }) else { return }
         #expect(obstacle { _ in } == first)
         let others = [
-            obstacle { $0.frame.origin.x += 7 }, obstacle { $0.rotation += 0.1 }, obstacle { $0.frame.size.width *= 1.1 },
+            obstacle { $0.frame.origin.x += 7 }, obstacle { $0.radians += 0.1 }, obstacle { $0.frame.size.width *= 1.1 },
             obstacle { $0.runaround?.outset = 3 }, obstacle { $0.runaround?.side = .right },
-            obstacle { $0.runaround?.flow = .jumpOver },
+            obstacle { $0.runaround?.behavior = .jumpOver },
             obstacle { $0.runaround?.isInverted.toggle() }, obstacle { $0.runaround?.ignoresHoles.toggle() },
-            obstacle { $0.runaround?.shape = .box }, obstacle { $0.runaround?.minimumLineWidth += 1 },
+            obstacle { $0.runaround?.shape = .box }, obstacle { $0.runaround?.minimumTextWidth += 1 },
         ]
         let columns = try #require(scene.frame.textFrame).columnRects(in: scene.frame.frame.size)
         func answers(_ obstacle: Obstacle) -> [[Span]] {
@@ -391,7 +394,7 @@ struct ObstacleTests {
             }
         }
         for other in others.compactMap({ $0 }) {
-            #expect(other != first || (answers(other) == answers(first) && other.minimumLineWidth == first.minimumLineWidth))
+            #expect(other != first || (answers(other) == answers(first) && other.minimumTextWidth == first.minimumTextWidth))
         }
     }
 
@@ -408,17 +411,18 @@ struct ObstacleTests {
                      UnitPath(elements: [.close, .close]), UnitPath(elements: [curve, .close, .line(points[8]), .line(.zero)])]
         var runarounds = paths.map { Runaround(.contour(.path($0)), outset: 5, side: .largest) }
         runarounds += paths.map { Runaround(.contour(.path($0)), outset: 5, isInverted: true, ignoresHoles: false) }
-        runarounds += [Runaround(.box, outset: 5, flow: .jumpOver), Runaround(.box, outset: 5, isInverted: true)]
+        runarounds += [Runaround(.box, outset: 5, behavior: .jumpOver), Runaround(.box, outset: 5, isInverted: true)]
         runarounds += bad.map { Runaround(.contour(.ellipse), outset: Edges($0)) }
         runarounds += bad.map { Runaround(.box, outset: Edges(top: $0, left: 1, bottom: 1, right: 1)) }
         let contours = ContourCache()
         for (number, runaround) in runarounds.enumerated() {
             for (index, box) in boxes.enumerated() where number < 2 || index < 2 || (number + index) % 5 == 0 {
                 for turn in [0, bad[(number + index) % bad.count]] {
-                    let item = PageItem.picture("item", Picture(Self.image), frame: box, rotation: turn, runaround: runaround)
+                    let item = PageItem.picture(id: "item", image: Self.image, frame: box, rotation: .radians(turn),
+                                                runaround: runaround)
                     let reach = Obstacle.reach(of: item, contours: contours)
                     _ = contours.runaroundPath(of: item)
-                    for frame in [Self.frame, PageItem.text("text", frame: box)] {
+                    for frame in [Self.frame, PageItem.text(id: "text", frame: box)] {
                         guard let obstacle = Obstacle(item, over: frame, contours: contours) else { continue }
                         #expect(reach?.intersects(frame.box.applying(frame.placement.toPage)) == true)
                         for y in [CGFloat(0), 120, .nan, .infinity] {

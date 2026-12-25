@@ -7,9 +7,9 @@ struct HangingRoomTests {
     /// A column whose left edge is at 100 and right edge at 300, with something next to it from 60 down to 120.
     private func page(_ text: NSAttributedString, beside box: CGRect, width: CGFloat = 200, outset: CGFloat = 0) -> PageLayout {
         PageLayout(size: CGSize(width: 400, height: 300), items: [
-            .text("text", frame: CGRect(x: 100, y: 0, width: width, height: 260)),
-            .picture("box", Picture(UIImage()), frame: box, runaround: Runaround(.box, outset: Edges(outset))),
-        ], stories: [Story("story", text: text, frames: ["text"], wrapping: TextWrapping(hangsPunctuation: true))])
+            .text(id: "text", frame: CGRect(x: 100, y: 0, width: width, height: 260)),
+            .picture(id: "box", image: UIImage(), frame: box, runaround: Runaround(.box, outset: Edges(outset))),
+        ], stories: [PageStory(id: "story", text: text, frames: ["text"], wrapping: TextWrapping(hangsPunctuation: true))])
     }
 
     /// Lines that all start and end with a quotation mark.

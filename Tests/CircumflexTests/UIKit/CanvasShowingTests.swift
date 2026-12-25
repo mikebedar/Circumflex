@@ -35,7 +35,7 @@ struct CanvasShowingTests {
     @Test("Text is where the flow says it is, at any scale of the page and on any screen", arguments: [0.6, 1, 1.37], [2, 3])
     func text(scale: CGFloat, pixels: CGFloat) {
         var page = PageLayout.newspaper()
-        page["rest"]?.rotation = -0.2
+        page["rest"]?.radians = -0.2
         page["headline"]?.frame.origin = CGPoint(x: 41.3, y: 31.7)
         let sample = CanvasSample(page, scale: scale, pixels: pixels)
         page.remove("picture")
@@ -63,7 +63,7 @@ struct CanvasShowingTests {
     func crisp(scale: CGFloat, pixels: CGFloat) {
         var page = PageLayout.newspaper()
         page["headline"]?.frame.origin = CGPoint(x: 41.3, y: 31.7)
-        page["rest"]?.rotation = .pi / 2
+        page["rest"]?.radians = .pi / 2
         let sample = CanvasSample(page, scale: scale, pixels: pixels), lines = sample.lines
         #expect(lines.count > 100)
         for line in lines {
@@ -89,8 +89,8 @@ struct CanvasShowingTests {
         #expect(sample.lines.allSatisfy { $0.contentsScale > 15 && $0.contentsScale < 25 })
         // Not even for a letter the size of a house, on a page that has room for it and isn't in a window.
         let house = CGSize(width: 40_000, height: 40_000), letter = Sample.text("E", font: .systemFont(ofSize: 30_000))
-        let large = CanvasSample(PageLayout(size: house, items: [.text("a", frame: CGRect(origin: .zero, size: house))],
-                                            stories: [Story("s", text: letter, frames: ["a"])]))
+        let large = CanvasSample(PageLayout(size: house, items: [.text(id: "a", frame: CGRect(origin: .zero, size: house))],
+                                            stories: [PageStory(id: "s", text: letter, frames: ["a"])]))
         let pixels = large.lines.reduce(0) { $0 + $1.bounds.width * $1.bounds.height * $1.contentsScale * $1.contentsScale }
         #expect(pixels > 10_000_000 && pixels < 50_000_000)
     }
@@ -103,7 +103,7 @@ struct CanvasShowingTests {
             UIColor.red.setFill()
             $0.fill($0.format.bounds)
         }
-        let page = PageLayout(size: paper.size, items: [.picture("red", Picture(red, scaling: .stretch), frame: paper)])
+        let page = PageLayout(size: paper.size, items: [.picture(id: "red", image: red, frame: paper, scaling: .stretch)])
         let sample = CanvasSample(page)
         // The red page covers all of it, whatever its size is.
         sample.canvas.backgroundColor = .green
@@ -156,8 +156,8 @@ struct CanvasShowingTests {
             text = piece("A square").appending(own)
         }
         let page = PageLayout(size: CGSize(width: 400, height: 300), items: [
-            .text("a", frame: CGRect(x: 100, y: 120, width: 250, height: 60)),
-        ], stories: [Story("s", text: text, frames: ["a"])])
+            .text(id: "a", frame: CGRect(x: 100, y: 120, width: 250, height: 60)),
+        ], stories: [PageStory(id: "s", text: text, frames: ["a"])])
         let sample = CanvasSample(page)
         let shown = Pixels(sample.screen()), expected = Pixels(Render.text(of: page, sample.canvas.flow))
         var outside = 0, missing = 0
@@ -181,8 +181,8 @@ struct CanvasShowingTests {
             let text = NSMutableAttributedString(string: "Small letters\nand more", attributes: look)
             text.addAttribute(.font, value: end, range: NSRange(location: 13, length: 1))
             return CanvasSample(PageLayout(size: CGSize(width: 300, height: 100), items: [
-                .text("a", frame: CGRect(x: 0, y: 0, width: 300, height: 100)),
-            ], stories: [Story("s", text: text, frames: ["a"])])).lines
+                .text(id: "a", frame: CGRect(x: 0, y: 0, width: 300, height: 100)),
+            ], stories: [PageStory(id: "s", text: text, frames: ["a"])])).lines
         }
         let plain = lines(georgia), odd = lines(georgia.withSize(size))
         #expect(plain.count == 2 && odd.count == 2)
@@ -193,8 +193,8 @@ struct CanvasShowingTests {
     func darkMode() {
         let text = NSAttributedString(string: "Night and day", attributes: [.font: Sample.georgia, .foregroundColor: UIColor.label])
         let page = PageLayout(size: CGSize(width: 200, height: 50), items: [
-            .text("a", frame: CGRect(x: 0, y: 0, width: 200, height: 50)),
-        ], stories: [Story("s", text: text, frames: ["a"])])
+            .text(id: "a", frame: CGRect(x: 0, y: 0, width: 200, height: 50)),
+        ], stories: [PageStory(id: "s", text: text, frames: ["a"])])
         let sample = CanvasSample(page)
         func ink() -> Int {
             let pixels = Pixels(sample.screen())
@@ -211,8 +211,8 @@ struct CanvasShowingTests {
     func tint() {
         let text = NSAttributedString(string: "MMMM", attributes: [.font: Sample.georgia, .foregroundColor: UIColor.tintColor])
         let sample = CanvasSample(PageLayout(size: CGSize(width: 100, height: 50), items: [
-            .text("a", frame: CGRect(x: 0, y: 0, width: 100, height: 50)),
-        ], stories: [Story("s", text: text, frames: ["a"])]))
+            .text(id: "a", frame: CGRect(x: 0, y: 0, width: 100, height: 50)),
+        ], stories: [PageStory(id: "s", text: text, frames: ["a"])]))
         for (tint, isTint) in [
             (UIColor.red, { $0.0 > 200 && $0.1 < 60 && $0.2 < 60 }), (.blue, { $0.0 < 60 && $0.1 < 60 && $0.2 > 200 }),
         ] as [(UIColor, ((UInt8, UInt8, UInt8)) -> Bool)] {
@@ -226,13 +226,14 @@ struct CanvasShowingTests {
     // MARK: Pictures
 
     @Test("A picture shows where its outline, its image and its box all overlap", arguments: [
-        (nil, Picture.Scaling.fit, 0.0), (nil, .fill, 0.4), (leaf, .fit, 0.35), (leaf, .fill, -0.8), (leaf, .stretch, 0),
+        (nil, PageItem.Picture.Scaling.fit, 0.0), (nil, .fill, 0.4), (leaf, .fit, 0.35), (leaf, .fill, -0.8), (leaf, .stretch, 0),
         (star, .fill, 2), (star, .fit, 0),
-    ] as [(UnitPath?, Picture.Scaling, CGFloat)], [1, 4])
-    func clipped(_ look: (outline: UnitPath?, scaling: Picture.Scaling, rotation: CGFloat), size: CGFloat) {
+    ] as [(UnitPath?, PageItem.Picture.Scaling, CGFloat)], [1, 4])
+    func clipped(_ look: (outline: UnitPath?, scaling: PageItem.Picture.Scaling, rotation: CGFloat), size: CGFloat) {
         let (outline, scaling, rotation) = look, image = UIImage.black(CGSize(width: 300 * size, height: 200 * size))
-        let picture = Picture(image, scaling: scaling, clippingPath: outline.map { .path($0) })
-        let item = PageItem.picture("p", picture, frame: CGRect(x: 70, y: 60, width: 160, height: 180), rotation: rotation)
+        let picture = PageItem.Picture(image, scaling: scaling, clippingPath: outline.map { .path($0) })
+        let item = PageItem(id: "p", frame: CGRect(x: 70, y: 60, width: 160, height: 180), rotation: .radians(rotation),
+                            runaround: Runaround(.clippingPath, outset: 12), content: .picture(picture))
         let shown = Pixels(CanvasSample(PageLayout(size: CGSize(width: 300, height: 300), items: [item])).screen())
 
         // Worked out from the outline, the image and the box, each in its own coordinates.
@@ -268,19 +269,20 @@ struct CanvasShowingTests {
         /// How bright the middle of the picture is, on black paper.
         func middle(_ path: ClippingPath?) -> UInt8 {
             let page = PageLayout(size: CGSize(width: 100, height: 100), items: [
-                .picture("p", Picture(white, clippingPath: path), frame: CGRect(x: 10, y: 10, width: 80, height: 80)),
+                .picture(id: "p", image: white, frame: CGRect(x: 10, y: 10, width: 80, height: 80), clippingPath: path),
             ])
             return Pixels(CanvasSample(page).screen(over: .black))[100, 100]
         }
         #expect(middle(nil) == 255 && middle(path) == 0)
     }
 
-    @Test("All of a picture shows while its outline is being drawn, and only then", arguments: [Picture.Scaling.fit, .fill])
-    func drawingOutline(_ scaling: Picture.Scaling) {
+    @Test("All of a picture shows while its outline is being drawn, and only then",
+          arguments: [PageItem.Picture.Scaling.fit, .fill])
+    func drawingOutline(_ scaling: PageItem.Picture.Scaling) {
         // The picture takes up 160 by 120, and one that fills its box sticks out of it by 30 on either side.
         let box = CGRect(x: scaling == .fill ? 250 : 220, y: 220, width: scaling == .fill ? 100 : 160, height: 120)
         let page = PageLayout(size: CGSize(width: 600, height: 400), items: [
-            .picture("picture", Picture(.scene, scaling: scaling, clippingPath: .ellipse), frame: box),
+            .picture(id: "picture", image: .scene, frame: box, scaling: scaling, clippingPath: .ellipse),
         ])
         let sample = CanvasSample(page), canvas = sample.canvas
         /// The corner of the picture, under whatever the editor draws over it.
@@ -306,11 +308,9 @@ struct CanvasShowingTests {
 
     @Test("Guides are drawn over the page in their own colors, and change nothing about it")
     func guides() throws {
-        var page = PageLayout.newspaper(words: 1200, picture: Picture(.scene, clippingPath: .path(Self.leaf)))
-        page["picture"]?.rotation = 0.35
-        let sample = CanvasSample(page), plain = sample.canvas.flow
-        sample.canvas.guides = []
-        let bare = sample.screen()
+        var page = PageLayout.newspaper(words: 1200, picture: PageItem.Picture(.scene, clippingPath: .path(Self.leaf)))
+        page["picture"]?.radians = 0.35
+        let sample = CanvasSample(page), plain = sample.canvas.flow, bare = sample.screen()
         sample.canvas.guides = .all
         let guided = sample.screen()
         #expect(sample.canvas.flow.stories.flatMap(\.lines).map(\.rect) == plain.stories.flatMap(\.lines).map(\.rect))
@@ -318,7 +318,8 @@ struct CanvasShowingTests {
         Render.save(guided, as: "canvas-guides")
 
         let picture = try #require(page["picture"]), contours = ContourCache()
-        let outline = contours.outline(.path(Self.leaf), of: .scene), rect = Picture(.scene).imageRect(in: picture.frame.size)
+        let outline = contours.outline(.path(Self.leaf), of: .scene)
+        let rect = PageItem.Picture(.scene).imageRect(in: picture.frame.size)
         var onOutline = CGAffineTransform(a: rect.width, b: 0, c: 0, d: rect.height, tx: rect.minX, ty: rect.minY)
             .concatenating(picture.placement.toPage)
         let runaround = try #require(contours.runaroundPath(of: picture)).transformed(picture.placement.toPage)
@@ -347,8 +348,8 @@ struct CanvasShowingTests {
         func page(_ lines: [String]) -> PageLayout {
             let quote = Sample.text(lines.joined(separator: "\n"), font: font) { $0.alignment = .center }
             return PageLayout(size: CGSize(width: 600, height: 400),
-                              items: [.text("quote", frame: frame, runaround: Runaround(.lines, outset: 10))],
-                              stories: [Story("words", text: quote, frames: ["quote"])])
+                              items: [.text(id: "quote", frame: frame, runaround: Runaround(.lines, outset: 10))],
+                              stories: [PageStory(id: "words", text: quote, frames: ["quote"])])
         }
         let sample = CanvasSample(page([]))
         sample.canvas.guides = .runarounds
@@ -368,6 +369,25 @@ struct CanvasShowingTests {
         }
     }
 
+    @Test("The guide around a frame with a shape goes along that as well")
+    func guideAlongShape() {
+        let box = CGRect(x: 60, y: 50, width: 400, height: 300), turned = CGAffineTransform(rotationAngle: 0.5)
+        let sample = CanvasSample(PageLayout(size: CGSize(width: 600, height: 400), items: [
+            .text(id: "ellipse", frame: box, rotation: .radians(0.5), insets: 20, shape: .ellipse),
+        ]))
+        sample.canvas.guides = .frames
+        let colors = Colors(sample.screen())
+        for angle in stride(from: 0, to: 2 * CGFloat.pi, by: 0.1) {
+            let place = CGPoint(x: 200 * cos(angle), y: 150 * sin(angle)).applying(turned)
+            let (x, y) = (Int((box.midX + place.x) * 2), Int((box.midY + place.y) * 2))
+            let isBlue = (-2...2).contains { dx in (-2...2).contains { dy in
+                let color = colors[x + dx, y + dy]
+                return color.2 > 200 && color.0 < 190
+            } }
+            #expect(isBlue, "There's no guide at \(angle).")
+        }
+    }
+
     @Test("A link is an arrow from the foot of a frame to the head of the next, however they lie", arguments: [
         (CGRect(x: 50, y: 50, width: 200, height: 200), CGRect(x: 350, y: 50, width: 200, height: 200), 0.0),
         (CGRect(x: 350, y: 550, width: 200, height: 200), CGRect(x: 50, y: 50, width: 200, height: 200), 0),
@@ -377,8 +397,8 @@ struct CanvasShowingTests {
     ] as [(CGRect, CGRect, CGFloat)])
     func links(from: CGRect, to: CGRect, rotation: CGFloat) throws {
         let page = PageLayout(size: TouchSample.pageSize, items: [
-            .text("a", frame: from), .text("b", frame: to, rotation: rotation),
-        ], stories: [Story("s", text: Sample.text("Text"), frames: ["a", "b"])])
+            .text(id: "a", frame: from), .text(id: "b", frame: to, rotation: .radians(rotation)),
+        ], stories: [PageStory(id: "s", text: Sample.text("Text"), frames: ["a", "b"])])
         let sample = CanvasSample(page)
         sample.canvas.guides = .links
         let screen = sample.screen(), colors = Colors(screen)
@@ -399,14 +419,14 @@ struct CanvasShowingTests {
 
     @Test("Marks go away without a trace when there's no more need of them")
     func traces() {
-        let page = PageLayout.newspaper(words: 200, picture: Picture(.scene, clippingPath: .ellipse))
+        let page = PageLayout.newspaper(words: 200, picture: PageItem.Picture(.scene, clippingPath: .ellipse))
         let sample = CanvasSample(page), canvas = sample.canvas
         let clean = sample.pixels(), isBlank = !clean.contains { $0 != 0 }
         func isClean() -> Bool { sample.pixels() == clean }
         #expect(!isBlank && isClean())
         for (put, take) in [
             ({ $0.selection = "picture" }, { $0.selection = nil }),
-            ({ $0.guides = .all }, { $0.guides = .overset }),
+            ({ $0.guides = .all }, { $0.guides = [] }),
             ({ $0.tool = .link; $0.choose("rest") }, { $0.tool = .items }),
             ({ $0.selection = "picture"; $0.tool = .clippingPath }, { $0.selection = nil; $0.tool = .items }),
         ] as [((LayoutCanvasView) -> Void, (LayoutCanvasView) -> Void)] {
@@ -417,21 +437,20 @@ struct CanvasShowingTests {
         }
     }
 
-    @Test("A story that doesn't fit is marked on the last of its frames that's on the page")
+    @Test("A story that doesn't fit is marked on the last of its frames that's on the page, if anybody asked for that")
     func overset() {
         var page = PageLayout.newspaper(words: 1200)
         page.stories[1].frames.append("nowhere")
-        page.stories.append(Story("lost", text: Sample.text("There's no frame for this."), frames: ["nowhere"]))
+        page.stories.append(PageStory(id: "lost", text: Sample.text("There's no frame for this."), frames: ["nowhere"]))
         let sample = CanvasSample(page)
         #expect(sample.canvas.flow[story: "body"]?.isOverset == true && sample.canvas.flow[story: "lost"]?.isOverset == true)
         func isRed() -> Bool {
             let color = Colors(sample.screen())[1104, 1504]
             return color.0 > 180 && color.1 < 150
         }
-        #expect(isRed())
-        sample.canvas.guides = []
-        #expect(!isRed())
+        #expect(sample.canvas.guides == [] && !isRed())
         sample.canvas.guides = .overset
+        #expect(isRed())
         sample.canvas.page.stories[1].text = Sample.text("Short.")
         #expect(!isRed())
     }
@@ -441,7 +460,7 @@ struct CanvasShowingTests {
     ] as [(CGFloat, CGFloat)])
     func hairlines(scale: CGFloat, zoom: CGFloat) {
         let page = PageLayout(size: CGSize(width: 200, height: 100), items: [
-            .text("a", frame: CGRect(x: 50, y: 20, width: 100, height: 60)),
+            .text(id: "a", frame: CGRect(x: 50, y: 20, width: 100, height: 60)),
         ])
         /// How much ink there is across one side of the frame, with the view zoomed in.
         func ink(scale: CGFloat, zoom: CGFloat) -> Double {
@@ -464,14 +483,14 @@ struct CanvasShowingTests {
         var random = TouchSample(seed)
         // A larger image would still be on its way when it's looked at.
         let image = UIImage.scene.preparingThumbnail(of: CGSize(width: 160, height: 120))!
-        let page = PageLayout.newspaper(words: 200, picture: Picture(image, clippingPath: .ellipse))
+        let page = PageLayout.newspaper(words: 200, picture: PageItem.Picture(image, clippingPath: .ellipse))
         let sample = CanvasSample(page, pixels: 1), canvas = sample.canvas
         // Words, and others that take up exactly as much room.
         let words = ["picture": ("dog", "god"), "story": ("was", "saw"), "rest": ("the", "eht"), "headline": ("fox", "xof")]
         // Everything that can happen, to every item, in any order.
         for (id, change) in words.keys.sorted().flatMap({ id in (0..<6).map { (id, $0) } }).shuffled(using: &random) {
             switch change {
-            case 0: canvas.page[id]?.rotation = random.number(-1...1)
+            case 0: canvas.page[id]?.radians = random.number(-1...1)
             case 1: canvas.page[id]?.frame.origin = random.point(in: CGRect(x: 0, y: 60, width: 300, height: 400))
             case 2: canvas.page[id]?.frame.origin.x += random.number(-1...1)
             case 3: canvas.page[id]?.frame.size = CGSize(width: random.number(80...500), height: random.number(60...400))
@@ -492,13 +511,13 @@ struct CanvasShowingTests {
         let before = Dictionary(uniqueKeysWithValues: canvas.pageView.items.map { ($0.item.id, $0) })
         canvas.page.bringToFront("story")
         canvas.page["rest"]?.frame.origin.y += 20
-        canvas.page["new"] = .text("new", frame: CGRect(x: 0, y: 0, width: 50, height: 50))
+        canvas.page["new"] = .text(id: "new", frame: CGRect(x: 0, y: 0, width: 50, height: 50))
         canvas.layoutIfNeeded()
         #expect(canvas.pageView.subviews.map(\.accessibilityIdentifier) == ["headline", "rest", "picture", "story", "new"])
         for (id, view) in before { #expect(canvas.pageView[id] === view) }
 
         // Text can't be shown by a picture's view, so that one's replaced.
-        canvas.page["headline"] = .picture("headline", Picture(.scene), frame: CGRect(x: 40, y: 30, width: 100, height: 50))
+        canvas.page["headline"] = .picture(id: "headline", image: .scene, frame: CGRect(x: 40, y: 30, width: 100, height: 50))
         canvas.page.remove("rest")
         canvas.layoutIfNeeded()
         #expect(canvas.pageView["headline"] is PictureView)
@@ -509,7 +528,7 @@ struct CanvasShowingTests {
     func redrawing() throws {
         // Every column is as wide as the next and starts at a whole pixel, so a line that moves to another looks the same there.
         var page = PageLayout.newspaper()
-        page["story"]?.textFrame = TextFrame(columns: 3, gutter: 20)
+        page["story"]?.textFrame = PageItem.TextFrame(columns: 3, gutter: 20)
         page.remove("rest")
         let sample = CanvasSample(page), canvas = sample.canvas
         sample.draw()
@@ -550,7 +569,7 @@ struct CanvasShowingTests {
         func isQuiet() -> Bool { sample.lines.allSatisfy { !$0.needsDisplay() } }
         canvas.page["rest"]?.frame.origin = CGPoint(x: 51.37, y: 571.91)
         #expect(isQuiet())
-        canvas.page["rest"]?.rotation = 0.3
+        canvas.page["rest"]?.radians = 0.3
         #expect(isQuiet())
         canvas.selection = "story"
         canvas.guides = .all
@@ -583,7 +602,7 @@ struct CanvasShowingTests {
     ])
     func nonsense(_ value: CGFloat) {
         for change in 0..<7 {
-            var page = PageLayout.newspaper(words: 60, picture: Picture(.scene, scaling: .fill, clippingPath: .ellipse))
+            var page = PageLayout.newspaper(words: 60, picture: PageItem.Picture(.scene, scaling: .fill, clippingPath: .ellipse))
             for id in ["headline", "rest", "picture"] {
                 switch change {
                 case 0: page.size.width = value
@@ -591,7 +610,7 @@ struct CanvasShowingTests {
                 case 2: page[id]?.frame.origin.x = value
                 case 3: page[id]?.frame.size.width = value
                 case 4: page[id]?.frame = CGRect(x: value, y: value, width: value, height: value)
-                case 5: page[id]?.rotation = value
+                case 5: page[id]?.radians = value
                 default: page["story"]?.textFrame?.insets = Edges(top: value, left: 0, bottom: 0, right: 0)
                 }
             }
@@ -634,8 +653,8 @@ struct CanvasShowingTests {
                 let text = NSMutableAttributedString(string: "Sense", attributes: [.font: georgia, .paragraphStyle: short])
                 text.append(NSAttributedString(string: invisible, attributes: look))
                 text.append(NSAttributedString(string: "again", attributes: [.font: georgia, .paragraphStyle: short]))
-                page.items.append(.text("\(story)", frame: CGRect(x: 0, y: story * 50, width: 200, height: 50)))
-                page.stories.append(Story("\(story)", text: text, frames: ["\(story)"]))
+                page.items.append(.text(id: "\(story)", frame: CGRect(x: 0, y: story * 50, width: 200, height: 50)))
+                page.stories.append(PageStory(id: "\(story)", text: text, frames: ["\(story)"]))
             }
             let sample = CanvasSample(page)
             for line in sample.lines {
@@ -649,7 +668,7 @@ struct CanvasShowingTests {
     @Test("Two items with one identifier are both shown")
     func duplicates() {
         var page = PageLayout.newspaper()
-        page.items.append(.picture("picture", Picture(.scene), frame: CGRect(x: 0, y: 0, width: 30, height: 30)))
+        page.items.append(.picture(id: "picture", image: .scene, frame: CGRect(x: 0, y: 0, width: 30, height: 30)))
         let sample = CanvasSample(page)
         sample.canvas.page["picture"]?.frame.origin.x += 5
         sample.canvas.layoutIfNeeded()

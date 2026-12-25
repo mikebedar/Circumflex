@@ -8,6 +8,15 @@ import UIKit
 let isLong = longing != nil
 let longing = ProcessInfo.processInfo.environment["CIRCUMFLEX_LONG"]
 
+/// The seeds that a test tries, which are the usual ones unless `CIRCUMFLEX_SEEDS=17,61-90` asks for others.
+func seeds(_ usual: ClosedRange<UInt64>) -> [UInt64] {
+    guard let wanted = ProcessInfo.processInfo.environment["CIRCUMFLEX_SEEDS"] else { return Array(usual) }
+    return wanted.split(separator: ",").flatMap { part in
+        let ends = part.split(separator: "-").compactMap { UInt64($0) }
+        return Array((ends.first ?? usual.lowerBound)...(ends.last ?? usual.upperBound))
+    }
+}
+
 /// Sets a page from the beginning, records everything the proofreader finds wrong with it, and gives back where the text went.
 @discardableResult
 func proofread(_ page: PageLayout, _ comment: String = "", sourceLocation: SourceLocation = #_sourceLocation) -> PageFlow {
@@ -35,12 +44,13 @@ private let shortenings = OSAllocatedUnfairLock(initialState: 4)
 
 extension PageLayout {
     /// A page that's nothing but a text frame called “text”, and whatever is in front of it.
-    static func filled(with text: NSAttributedString, width: CGFloat, height: CGFloat, _ frame: TextFrame = TextFrame(),
+    static func filled(with text: NSAttributedString, width: CGFloat, height: CGFloat,
+                       _ frame: PageItem.TextFrame = PageItem.TextFrame(),
                        wrapping: TextWrapping = .standard, under items: [PageItem] = []) -> PageLayout {
-        var item = PageItem.text("text", frame: CGRect(x: 0, y: 0, width: width, height: height))
+        var item = PageItem.text(id: "text", frame: CGRect(x: 0, y: 0, width: width, height: height))
         item.textFrame = frame
         return PageLayout(size: item.frame.size, items: [item] + items,
-                          stories: [Story("story", text: text, frames: ["text"], wrapping: wrapping)])
+                          stories: [PageStory(id: "story", text: text, frames: ["text"], wrapping: wrapping)])
     }
 }
 

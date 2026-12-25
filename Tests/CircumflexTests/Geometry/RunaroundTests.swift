@@ -8,8 +8,8 @@ struct RunaroundTests {
     private static func page(_ item: PageItem, columns: Int = 1, turned: CGFloat = 0, insets: Edges = 0) -> PageLayout {
         let size = CGSize(width: 480, height: 480), frame = CGRect(origin: .zero, size: size).insetBy(dx: 20, dy: 20)
         let text = Sample.text(Sample.paragraphs(9), font: UIFont(name: "Georgia", size: 10.5)!) { $0.alignment = .justified }
-        let story = Story("story", text: text, frames: ["text"], wrapping: .init(hyphenates: true))
-        let words = PageItem.text("text", frame: frame, rotation: turned, columns: columns, insets: insets)
+        let story = PageStory(id: "story", text: text, frames: ["text"], wrapping: .init(hyphenates: true))
+        let words = PageItem.text(id: "text", frame: frame, rotation: .radians(turned), columns: columns, insets: insets)
         return PageLayout(size: size, items: [words, item], stories: [story])
     }
 
@@ -110,13 +110,13 @@ struct RunaroundTests {
         ]
 
         var item: PageItem {
-            let picture = isTraced ? Picture(RunaroundTests.image { context in
+            let picture = isTraced ? PageItem.Picture(RunaroundTests.image { context in
                 context.addPath(path.cgPath(in: CGRect(x: 0, y: 0, width: 800, height: 800)))
                 context.fillPath()
-            }) : Picture(RunaroundTests.image(), clippingPath: .path(path))
-            return .picture("picture", picture, frame: CGRect(x: 110, y: 100, width: 260, height: 260), rotation: turned,
+            }) : PageItem.Picture(RunaroundTests.image(), clippingPath: .path(path))
+            return PageItem(id: "picture", frame: CGRect(x: 110, y: 100, width: 260, height: 260), rotation: .radians(turned),
                             runaround: Runaround(isTraced ? .contour(.alphaChannel()) : .clippingPath, outset: Edges(outset),
-                                                 isInverted: isInverted, ignoresHoles: ignoresHoles))
+                                                 isInverted: isInverted, ignoresHoles: ignoresHoles), content: .picture(picture))
         }
     }
 
@@ -170,8 +170,8 @@ struct RunaroundTests {
     private func beside(_ path: UnitPath, _ change: (inout Runaround) -> Void = { _ in }) throws -> [[Span]] {
         var runaround = Runaround(.clippingPath, outset: 6)
         change(&runaround)
-        let picture = Picture(Self.image(), clippingPath: .path(path))
-        let item = PageItem.picture("picture", picture, frame: Self.middle, runaround: runaround)
+        let picture = PageItem.Picture(Self.image(), clippingPath: .path(path))
+        let item = PageItem(id: "picture", frame: Self.middle, runaround: runaround, content: .picture(picture))
         let lines = try #require(Self.columns(of: Self.page(item)).first).lines
             .filter { $0.rect.maxY > 114.1 && $0.rect.minY < 325.9 }
         let rows = Dictionary(grouping: lines, by: \.rect.minY).sorted { $0.key < $1.key }.map(\.value)
@@ -188,7 +188,7 @@ struct RunaroundTests {
             rows.filter { $0.count == 3 && $0[1].start > left && $0[1].end < right }.count
         }
         #expect(try between(190, 250, beside(Shapes.islands)) > 4)
-        #expect(try between(190, 250, beside(Shapes.islands) { $0.minimumLineWidth = 60 }) == 0, "It's too narrow")
+        #expect(try between(190, 250, beside(Shapes.islands) { $0.minimumTextWidth = 60 }) == 0, "It's too narrow")
         let ring = Shapes.ring(hole: 0.8)
         #expect(try between(140, 300, beside(ring) { $0.ignoresHoles = false }) > 6)
         #expect(try beside(ring).allSatisfy { $0.count < 3 })
@@ -206,10 +206,10 @@ struct RunaroundTests {
 
     @Test("Text jumps over a picture, or to the next column")
     func jumps() throws {
-        #expect(try beside(.ellipse) { $0.flow = .jumpOver }.isEmpty)
+        #expect(try beside(.ellipse) { $0.behavior = .jumpOver }.isEmpty)
         func item(_ box: CGRect) -> PageItem {
-            .picture("picture", Picture(Self.image(), clippingPath: .ellipse), frame: box,
-                     runaround: Runaround(.clippingPath, outset: 6, flow: .jumpToNextColumn))
+            .picture(id: "picture", image: Self.image(), frame: box, clippingPath: .ellipse,
+                     runaround: Runaround(.clippingPath, outset: 6, behavior: .jumpToNextColumn))
         }
         // In the frame, it's in the way from 114 to 226, and in the first of its two columns only.
         let columns = try Self.columns(of: Self.page(item(CGRect(x: 60, y: 140, width: 100, height: 100)), columns: 2))
@@ -255,12 +255,12 @@ struct RunaroundTests {
         }
         for ignoresHoles in [true, false] {
             let runaround = Runaround(.contour(.alphaChannel()), outset: 6, ignoresHoles: ignoresHoles)
-            save(.picture("jug", Picture(Self.jug), frame: CGRect(x: 60, y: 60, width: 360, height: 360), runaround: runaround),
+            save(.picture(id: "jug", image: Self.jug, frame: CGRect(x: 60, y: 60, width: 360, height: 360), runaround: runaround),
                  as: ignoresHoles ? "jug" : "jug-hole")
         }
         let letter = Shapes.letter("&", font: UIFont(name: "Georgia-Bold", size: 400)!)
-        let picture = Picture(Self.image(), clippingPath: .path(letter))
-        save(.picture("letter", picture, frame: CGRect(x: 70, y: 60, width: 340, height: 360),
-                      runaround: Runaround(.clippingPath, outset: 5)), columns: 2, as: "letter")
+        let picture = PageItem.Picture(Self.image(), clippingPath: .path(letter))
+        save(PageItem(id: "letter", frame: CGRect(x: 70, y: 60, width: 340, height: 360),
+                      runaround: Runaround(.clippingPath, outset: 5), content: .picture(picture)), columns: 2, as: "letter")
     }
 }

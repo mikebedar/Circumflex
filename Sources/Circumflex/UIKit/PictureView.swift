@@ -4,7 +4,7 @@ import UIKit
 final class PictureView: ItemView {
     private let image = UIImageView()
     private let outline = MarkLayer()
-    private var shown: (picture: Picture, size: CGSize)?
+    private var shown: (picture: PageItem.Picture, size: CGSize)?
     /// What's in the image view, or will be as soon as it's been made.
     private var version: ImageVersion?
 

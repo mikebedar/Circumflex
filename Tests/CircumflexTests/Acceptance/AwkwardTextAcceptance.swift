@@ -10,11 +10,12 @@ struct AwkwardTextAcceptance {
           arguments: Copy.Kind.allCases, TextWrapping.Mode.allCases)
     func everyKind(kind: Copy.Kind, mode: TextWrapping.Mode) {
         let text = Copy([.init(kind, 70, seed: 5), .init(.english, 9), .init(kind, 25, seed: 6)]).text
-        let star = PageItem.picture("picture", Picture(Artwork.photograph.image, scaling: .stretch, clippingPath: .path(.star)),
-                                    frame: CGRect(x: 120, y: 60, width: 170, height: 150),
-                                    runaround: Runaround(.clippingPath, outset: 6))
+        let star = PageItem.picture(id: "picture", image: Artwork.photograph.image,
+                                    frame: CGRect(x: 120, y: 60, width: 170, height: 150), scaling: .stretch,
+                                    clippingPath: .path(.star), runaround: Runaround(.clippingPath, outset: 6))
         for wrapping in [TextWrapping(mode), TextWrapping(mode, hyphenates: true, hangsPunctuation: true)] {
-            proofread(.filled(with: text, width: 420, height: 330, TextFrame(columns: 2), wrapping: wrapping, under: [star]),
+            proofread(.filled(with: text, width: 420, height: 330, PageItem.TextFrame(columns: 2), wrapping: wrapping,
+                              under: [star]),
                       wrapping.code)
         }
     }
@@ -33,8 +34,8 @@ struct AwkwardTextAcceptance {
     func noFrames() {
         let text = Copy.english(50).text, whole = NSRange(location: 0, length: text.length)
         var page = PageLayout.filled(with: text, width: 200, height: 400)
-        page.stories.append(Story("nowhere", text: text, frames: []))
-        page.stories.append(Story("empty", text: NSAttributedString(), frames: []))
+        page.stories.append(PageStory(id: "nowhere", text: text, frames: []))
+        page.stories.append(PageStory(id: "empty", text: NSAttributedString(), frames: []))
         #expect(proofread(page).stories.map(\.oversetRange) == [nil, whole, nil])
         page.remove("text")
         #expect(proofread(page).stories.map(\.oversetRange) == [whole, whole, nil])
@@ -47,11 +48,11 @@ struct AwkwardTextAcceptance {
         func page(_ change: (CGRect) -> CGRect) -> PageLayout {
             let origin = CGPoint(x: 300, y: 300), half = CGSize(width: size.width / 2, height: size.height / 2)
             return PageLayout(size: CGSize(width: 600, height: 600), items: [
-                .text("text", frame: change(CGRect(origin: origin, size: size)), rotation: 0.3, columns: 2,
+                .text(id: "text", frame: change(CGRect(origin: origin, size: size)), rotation: .radians(0.3), columns: 2,
                       insets: Edges(top: 1, left: 8, bottom: 3, right: 0)),
-                .picture("picture", Picture(Artwork.disc.image, clippingPath: .path(.star)),
-                         frame: change(CGRect(origin: origin, size: half)), rotation: 0.1),
-            ], stories: [Story("story", text: Copy.english(200).text, frames: ["text"])])
+                .picture(id: "picture", image: Artwork.disc.image,
+                         frame: change(CGRect(origin: origin, size: half)), rotation: .radians(0.1), clippingPath: .path(.star)),
+            ], stories: [PageStory(id: "story", text: Copy.english(200).text, frames: ["text"])])
         }
         let flow = proofread(page { $0 })
         #expect(flow.stories[0].lines.count > 12)
@@ -61,7 +62,7 @@ struct AwkwardTextAcceptance {
     @Test("A single word of thousands of letters fills one column after another", arguments: TextWrapping.Mode.allCases)
     func enormousWord(mode: TextWrapping.Mode) {
         let word = String(repeating: "Supercalifragilistic", count: 100)
-        let page = PageLayout.filled(with: Sample.text(word), width: 400, height: 700, TextFrame(columns: 3),
+        let page = PageLayout.filled(with: Sample.text(word), width: 400, height: 700, PageItem.TextFrame(columns: 3),
                                      wrapping: TextWrapping(mode))
         let story = proofread(page).stories[0]
         #expect(!story.isOverset && story.frames[0].columns.allSatisfy { !$0.lines.isEmpty })
@@ -72,7 +73,7 @@ struct AwkwardTextAcceptance {
     @Test("A very long story shows as much as there's room for, and the rest of it is overset")
     func veryLong() {
         let text = Copy.english(12_000, paragraphs: 150).text
-        let story = proofread(.filled(with: text, width: 700, height: 900, TextFrame(columns: 4))).stories[0]
+        let story = proofread(.filled(with: text, width: 700, height: 900, PageItem.TextFrame(columns: 4))).stories[0]
         #expect(story.isOverset && story.lines.count > 4 * 50 && NSMaxRange(story.oversetRange!) == text.length)
     }
 
@@ -99,7 +100,8 @@ struct AwkwardTextAcceptance {
     @Test("A word that's broken goes on on the very next line, however nearly one more letter fits",
           arguments: [-0.03, -0.02, -0.01, 0, 0.01])
     func brokenWord(short: CGFloat) {
-        let word = "Typographically", text = Sample.text(word + " set"), manuscript = Manuscript(Story(text: text, frames: []))
+        let word = "Typographically", text = Sample.text(word + " set")
+        let manuscript = Manuscript(PageStory(text: text, frames: []))
         for letters in 2..<word.count {
             let width = manuscript.width(NSRange(location: 0, length: letters)) + short
             proofread(.filled(with: text, width: width, height: 400), "\(width) wide, which \(letters) letters nearly fill")
@@ -131,7 +133,7 @@ struct AwkwardTextAcceptance {
     @Test("A line goes below everything on the line above it, wherever that one ends")
     func tallWordAbove() {
         let text = Self.text("One TALL word on a line and several more after it.", tall: "TALL")
-        let manuscript = Manuscript(Story(text: text, frames: []))
+        let manuscript = Manuscript(PageStory(text: text, frames: []))
         for end in 8..<text.length {
             let width = manuscript.width(NSRange(location: 0, length: end)) + 0.5
             proofread(.filled(with: text, width: width, height: 400, wrapping: TextWrapping(.character)),
@@ -146,8 +148,9 @@ struct AwkwardTextAcceptance {
     func tallWordMovedOn(alignment: NSTextAlignment) {
         let text = Self.text("One two WIDE three four five six seven eight nine ten.", tall: "WIDE", alignment)
         let slope = ClippingPath.path(.polygon([.zero, CGPoint(x: 1, y: 1), CGPoint(x: 0, y: 1)]))
-        let picture = PageItem.picture("slope", Picture(Artwork.photograph.image, scaling: .stretch, clippingPath: slope),
-                                       frame: CGRect(x: 0, y: 0, width: 100, height: 100), runaround: Runaround(.clippingPath))
+        let picture = PageItem.picture(id: "slope", image: Artwork.photograph.image,
+                                       frame: CGRect(x: 0, y: 0, width: 100, height: 100), scaling: .stretch, clippingPath: slope,
+                                       runaround: Runaround(.clippingPath, outset: 0))
         for width in stride(from: CGFloat(160), through: 240, by: 4) {
             proofread(.filled(with: text, width: width, height: 400, under: [picture]), "\(width) wide")
         }
@@ -156,9 +159,9 @@ struct AwkwardTextAcceptance {
     @Test("Text never goes twice in the same gap, though the gap before it was too narrow for its first letter")
     func gapPassedOver() {
         let text = Self.text("WWW and then some more.", tall: "WWW")
-        let gap = Manuscript(Story(text: text, frames: [])).width(NSRange(location: 0, length: 3)) + 0.5
+        let gap = Manuscript(PageStory(text: text, frames: [])).width(NSRange(location: 0, length: 3)) + 0.5
         let bars = [30, 40 + gap].map {
-            PageItem.text(frame: CGRect(x: $0, y: -10, width: 10, height: 420), runaround: Runaround(.box))
+            PageItem.text(frame: CGRect(x: $0, y: -10, width: 10, height: 420), runaround: Runaround(.box, outset: 0))
         }
         proofread(.filled(with: text, width: 200 + gap, height: 400, wrapping: TextWrapping(.character), under: bars))
     }
@@ -189,7 +192,7 @@ struct AwkwardTextAcceptance {
         for (string, word) in [("typographical and", "typographical"), ("“typographical,” and", "“typographical,”"),
                                ("No typographical and", "typographical")] {
             let text = Sample.text(string)
-            let width = Manuscript(Story(text: text, frames: [])).width((string as NSString).range(of: word))
+            let width = Manuscript(PageStory(text: text, frames: [])).width((string as NSString).range(of: word))
             for wrapping in wrappings {
                 let hidden = (-50...50).filter { hair in
                     let page = PageLayout.filled(with: text, width: width + CGFloat(hair) / 1000, height: 200, wrapping: wrapping)

@@ -168,6 +168,26 @@ final class CircumflexDemoUITests: XCTestCase {
     }
 
     /// The iPad lies on its side, because then the inspector stands beside the page on every version of iPadOS.
+    func testGivingAFrameTheShapeOfAnEllipse() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        open("columns")
+        let frame = item("three")
+        frame.tap()
+        let shape = control(app.buttons["frame-shape"]), box = frame.frame, before = Photograph.take()
+        // Inside the box and outside the ellipse, and clear of the handle in the corner.
+        let corner = CGRect(x: box.minX + 14, y: box.minY + 14, width: box.width * 0.08 - 14, height: box.height * 0.2 - 14)
+        XCTAssertGreaterThan(before.amount(of: .ink, in: corner), 0)
+
+        shape.tap()
+        app.buttons["Ellipse"].tap()
+        XCTAssertTrue(shape.waitForExistence(timeout: 5))
+        let after = Photograph.take()
+        XCTAssertEqual(after.amount(of: .ink, in: corner), 0, "There's text in the corner, outside the ellipse")
+        XCTAssertGreaterThan(after.amount(of: .ink, in: box), before.amount(of: .ink, in: box) / 2, "The ellipse isn't filled")
+        undo()
+        XCTAssertNil(Photograph.take().change(since: before, in: box), "Undo didn't put the text back")
+    }
+
     func testChoosingBalancedLines() {
         XCUIDevice.shared.orientation = .landscapeLeft
         open("wrapping")
@@ -261,7 +281,7 @@ final class CircumflexDemoUITests: XCTestCase {
     // MARK: Text in a SwiftUI layout
 
     func testTextRunsRoundAViewThatIsDragged() {
-        open("swiftui")
+        openWithoutInspector("swiftui")
         let column = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Nothing on this page'")).firstMatch
         XCTAssertTrue(column.waitForExistence(timeout: 10))
         _ = Photograph.take() // Which means that nothing is still moving.
@@ -279,12 +299,39 @@ final class CircumflexDemoUITests: XCTestCase {
         XCTAssertTrue(column.wait(for: \.label, toEqual: before, timeout: 5), "The text didn't close up again")
     }
 
+    /// Two fingers make the pear smaller, the next two make it larger, and two more turn it. Each pair goes on from where the
+    /// last one left it.
+    func testResizingAViewAndTurningIt() {
+        openWithoutInspector("swiftui")
+        let pear = app.images["pear"], before = pear.frame
+        pear.pinch(withScale: 0.6, velocity: -1)
+        let small = pear.frame
+        XCTAssertLessThan(small.width, before.width * 0.8, "The pear didn't get any smaller")
+        pear.pinch(withScale: 1.2, velocity: 1)
+        let large = pear.frame
+        XCTAssertGreaterThan(large.width, small.width * 1.2, "The pear didn't get any larger")
+        pear.rotate(0.8, withVelocity: 1)
+        XCTAssertGreaterThan(pear.frame.width / pear.frame.height, large.width / large.height * 1.2, "The pear wasn't turned")
+        app.buttons["put-back"].tap()
+        XCTAssertTrue(pear.wait(for: \.frame, toEqual: before, timeout: 5), "The pear wasn't put back")
+    }
+
     // MARK: Helpers
 
     private func open(_ page: String) {
         app.launchArguments = ["-page", page, "-animations", "NO"]
         app.launch()
         fillScreen()
+    }
+
+    /// Opens a page that has no inspector. SwiftUI brings back the one that was open when the app was last used, and iPadOS 26.5
+    /// sometimes keeps its place free then. So it's closed first, on a page that has one.
+    private func openWithoutInspector(_ page: String) {
+        open("columns")
+        _ = item("three")
+        let setting = app.switches.firstMatch
+        if setting.exists, app.windows.firstMatch.frame.contains(setting.frame) { app.buttons["show-inspector"].tap() }
+        open(page)
     }
 
     /// From iPadOS 26 on, the app opens in the window it was last left in. These tests need one that's as large as the screen,

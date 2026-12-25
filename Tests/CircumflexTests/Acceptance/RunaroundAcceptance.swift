@@ -11,7 +11,7 @@ struct RunaroundAcceptance {
     /// to, and each line shows where its room begins and ends.
     private static func page(_ runaround: Runaround?, _ frame: CGRect = place, turned angle: CGFloat = 0,
                              clippingPath: ClippingPath? = nil, columns: Int = 1) -> PageLayout {
-        .filled(with: words, width: 480, height: 420, TextFrame(columns: columns, gutter: 20),
+        .filled(with: words, width: 480, height: 420, PageItem.TextFrame(columns: columns, gutter: 20),
                 under: [picture(frame, runaround, turned: angle, clippingPath)])
     }
 
@@ -19,8 +19,8 @@ struct RunaroundAcceptance {
 
     private static func picture(id: PageItem.ID = "picture", _ frame: CGRect, _ runaround: Runaround?, turned angle: CGFloat = 0,
                                 _ clippingPath: ClippingPath? = nil) -> PageItem {
-        .picture(id, Picture(Artwork.photograph.image, scaling: .stretch, clippingPath: clippingPath), frame: frame,
-                 rotation: angle, runaround: runaround)
+        .picture(id: id, image: Artwork.photograph.image, frame: frame,
+                 rotation: .radians(angle), scaling: .stretch, clippingPath: clippingPath, runaround: runaround)
     }
 
     private static func lines(_ page: PageLayout, _ comment: String = "",
@@ -42,20 +42,21 @@ struct RunaroundAcceptance {
     ]
 
     @Test("Text follows the rules of the page with every combination of settings", arguments: shapes.map(\.name),
-          Runaround.Flow.allCases)
-    func everyCombination(shape name: String, flow: Runaround.Flow) {
+          Runaround.Behavior.allCases)
+    func everyCombination(shape name: String, behavior: Runaround.Behavior) {
         let shape = Self.shapes.first { $0.name == name }!, text = Copy.english(260, seed: 5).text
-        let picture = Picture(Artwork.cutOut["scatter"]!.image, scaling: .stretch, clippingPath: shape.clippingPath)
+        let picture = PageItem.Picture(Artwork.cutOut["scatter"]!.image, scaling: .stretch, clippingPath: shape.clippingPath)
         for (outset, angle) in [(0, 0.5), (Edges(top: 4, left: 16, bottom: 9, right: 2), 0)] as [(Edges, CGFloat)] {
             for side in Runaround.Side.allCases {
                 for (isInverted, ignoresHoles) in [(false, true), (false, false), (true, true), (true, false)] {
-                    // Turned inside out, a shape is the same whatever its flow and side.
-                    guard !isInverted || flow == .beside && side == .both, ignoresHoles || shape.hasHoles else { continue }
-                    let runaround = Runaround(shape.shape, outset: outset, side: side, flow: flow, isInverted: isInverted,
+                    // Turned inside out, a shape is the same whatever its behavior and side.
+                    guard !isInverted || behavior == .beside && side == .both, ignoresHoles || shape.hasHoles else { continue }
+                    let runaround = Runaround(shape.shape, outset: outset, side: side, behavior: behavior, isInverted: isInverted,
                                               ignoresHoles: ignoresHoles)
-                    let picture = PageItem.picture("picture", picture, frame: CGRect(x: 90, y: 60, width: 200, height: 150),
-                                                   rotation: angle, runaround: runaround)
-                    proofread(.filled(with: text, width: 420, height: 300, TextFrame(columns: 2, gutter: 16), under: [picture]),
+                    let picture = PageItem(id: "picture", frame: CGRect(x: 90, y: 60, width: 200, height: 150),
+                                           rotation: .radians(angle), runaround: runaround, content: .picture(picture))
+                    proofread(.filled(with: text, width: 420, height: 300, PageItem.TextFrame(columns: 2, gutter: 16),
+                                      under: [picture]),
                               "\(runaround), turned by \(angle)")
                 }
             }
@@ -80,7 +81,7 @@ struct RunaroundAcceptance {
     func sides(side: Runaround.Side) {
         for x in stride(from: 40, through: 260, by: 20) as StrideThrough<CGFloat> {
             let frame = CGRect(x: x, y: 120, width: 180, height: 160)
-            let beside = Self.linesBeside(Self.page(Runaround(.box, side: side), frame), "at \(x)")
+            let beside = Self.linesBeside(Self.page(Runaround(.box, outset: 0, side: side), frame), "at \(x)")
             let isLeft = beside.contains { $0.minX < x }, isRight = beside.contains { $0.minX >= x }
             switch side {
             case .both: #expect(isLeft && isRight)
@@ -94,7 +95,7 @@ struct RunaroundAcceptance {
 
     @Test("Text that jumps over a shape leaves both sides of it empty, and goes on exactly below")
     func jumpOver() {
-        let lines = Self.lines(Self.page(Runaround(.box, outset: 8, flow: .jumpOver)))
+        let lines = Self.lines(Self.page(Runaround(.box, outset: 8, behavior: .jumpOver)))
         let (top, bottom) = (Self.place.minY - 8, Self.place.maxY + 8)
         #expect(!lines.contains { $0.maxY > top + 0.02 && $0.minY < bottom - 0.02 })
         #expect(lines.contains { abs($0.minY - bottom) < 0.02 })
@@ -106,7 +107,9 @@ struct RunaroundAcceptance {
     ] as [(CGFloat, [Bool])])
     func jumpToNextColumn(x: CGFloat, stops: [Bool]) {
         // Two columns of 230, with 20 between them.
-        func page(_ frame: CGRect) -> PageLayout { Self.page(Runaround(.box, flow: .jumpToNextColumn), frame, columns: 2) }
+        func page(_ frame: CGRect) -> PageLayout {
+            Self.page(Runaround(.box, outset: 0, behavior: .jumpToNextColumn), frame, columns: 2)
+        }
         let flow = proofread(page(CGRect(x: x, y: 120, width: 180, height: 160)))
         for (column, isStopped) in zip(flow.stories[0].frames[0].columns, stops) {
             let foot = column.lines.last?.rect.maxY ?? 0
@@ -123,21 +126,23 @@ struct RunaroundAcceptance {
     }
 
     @Test("A shape that slopes up out of one column and passes over the top of the next is only in the first",
-          arguments: [.jumpOver, .jumpToNextColumn] as [Runaround.Flow])
-    func jumpAboveColumn(flow: Runaround.Flow) throws {
-        let page = Self.page(Runaround(.box, flow: flow), CGRect(x: 90, y: -20, width: 300, height: 20), turned: -0.5, columns: 2)
+          arguments: [.jumpOver, .jumpToNextColumn] as [Runaround.Behavior])
+    func jumpAboveColumn(behavior: Runaround.Behavior) throws {
+        let page = Self.page(Runaround(.box, outset: 0, behavior: behavior), CGRect(x: 90, y: -20, width: 300, height: 20),
+                             turned: -0.5, columns: 2)
         let columns = proofread(page).stories[0].frames[0].columns.map { $0.lines.map(\.rect) }
-        #expect(flow == .jumpOver ? (columns[0].first?.minY ?? 0) > 60 : columns[0].isEmpty)
+        #expect(behavior == .jumpOver ? (columns[0].first?.minY ?? 0) > 60 : columns[0].isEmpty)
         let head = try #require(columns[1].first), foot = try #require(columns[1].last)
         #expect(abs(head.minY) < 0.02 && foot.maxY > 400)
     }
 
     @Test("A gap that's too narrow to use is left empty, and one that's just wide enough isn't",
           arguments: [24, 60, 120] as [CGFloat])
-    func minimumLineWidth(least: CGFloat) {
+    func minimumTextWidth(least: CGFloat) {
         for (width, isUsed) in [(least + 0.6, true), (least - 0.6, false)] {
             let frame = CGRect(x: width, y: 120, width: 200, height: 160)
-            let beside = Self.linesBeside(Self.page(Runaround(.box, minimumLineWidth: least), frame), "a gap of \(width)")
+            let beside = Self.linesBeside(Self.page(Runaround(.box, outset: 0, minimumTextWidth: least), frame),
+                                          "a gap of \(width)")
             #expect(beside.contains { $0.minX == 0 } == isUsed, "a gap of \(width)")
             #expect(beside.contains { $0.minX > 200 })
         }
@@ -149,15 +154,16 @@ struct RunaroundAcceptance {
           arguments: ["ellipse", "star", "letters(\"B\")", "odd(3)"])
     func inverted(name: String) {
         let frame = CGRect(x: 40, y: 30, width: 400, height: 360), path = UnitPath.named[name]!.cgPath(in: frame)
-        func page(_ side: Runaround.Side, _ flow: Runaround.Flow) -> PageLayout {
+        func page(_ side: Runaround.Side, _ behavior: Runaround.Behavior) -> PageLayout {
             let shape = Runaround.Shape.contour(.path(UnitPath.named[name]!))
-            return Self.page(Runaround(shape, outset: 6, side: side, flow: flow, isInverted: true, ignoresHoles: false), frame)
+            return Self.page(Runaround(shape, outset: 6, side: side, behavior: behavior, isInverted: true, ignoresHoles: false),
+                             frame)
         }
         let flow = proofread(page(.both, .beside)), lines = flow.stories[0].lines
         #expect(lines.count > 12)
         #expect(lines.allSatisfy { path.contains(CGPoint(x: $0.rect.midX, y: $0.rect.midY), using: .winding) })
         for side in Runaround.Side.allCases {
-            for other in Runaround.Flow.allCases {
+            for other in Runaround.Behavior.allCases {
                 #expect(PageComposer().compose(page(side, other)).differences(from: flow).isEmpty, "\(side), \(other)")
             }
         }
@@ -166,7 +172,8 @@ struct RunaroundAcceptance {
     @Test("A shape that's inverted does nothing to a frame it isn't over, even one right beside it",
           arguments: [20, 0.1, 0] as [CGFloat])
     func invertedElsewhere(distance: CGFloat) {
-        var page = Self.page(Runaround(.box, isInverted: true), CGRect(x: 480 + distance, y: 0, width: 200, height: 200))
+        var page = Self.page(Runaround(.box, outset: 0, isInverted: true),
+                             CGRect(x: 480 + distance, y: 0, width: 200, height: 200))
         let flow = proofread(page)
         page.remove("picture")
         #expect(PageComposer().compose(page).differences(from: flow).isEmpty)
@@ -207,10 +214,10 @@ struct RunaroundAcceptance {
     func order() {
         let composer = PageComposer(), text = Copy.english(300).text
         var page = PageLayout(size: CGSize(width: 500, height: 420), items: [
-            .text("back", frame: CGRect(x: 0, y: 0, width: 240, height: 420)),
+            .text(id: "back", frame: CGRect(x: 0, y: 0, width: 240, height: 420)),
             Self.picture(CGRect(x: 180, y: 100, width: 140, height: 120), Runaround(.box, outset: 5)),
-            .text("front", frame: CGRect(x: 260, y: 0, width: 240, height: 420)),
-        ], stories: [Story("one", text: text, frames: ["back"]), Story("two", text: text, frames: ["front"])])
+            .text(id: "front", frame: CGRect(x: 260, y: 0, width: 240, height: 420)),
+        ], stories: [PageStory(id: "one", text: text, frames: ["back"]), PageStory(id: "two", text: text, frames: ["front"])])
         var bare = page
         bare.remove("picture")
         let free = PageComposer().compose(bare)
@@ -239,13 +246,14 @@ struct RunaroundAcceptance {
             let frame = CGRect(x: random.number(0...340), y: random.number(0...300), width: random.number(60...200),
                                height: random.number(60...160))
             let runaround = Runaround(.clippingPath, outset: Edges(CGFloat(random.number(0...12))),
-                                      side: random.pick(Runaround.Side.allCases), flow: random.chance(0.2) ? .jumpOver : .beside)
+                                      side: random.pick(Runaround.Side.allCases),
+                                      behavior: random.chance(0.2) ? .jumpOver : .beside)
             let path = UnitPath.named[random.pick(["ellipse", "star", "comb", "rectangle"])]!
             pictures.append(Self.picture(id: "picture\(number)", frame, runaround, turned: random.pick([0, 0.4]), .path(path)))
         }
         let text = Copy.english(500, seed: seed).text
         func page(_ pictures: [PageItem]) -> PageLayout {
-            .filled(with: text, width: 480, height: 420, TextFrame(columns: 2), under: pictures)
+            .filled(with: text, width: 480, height: 420, PageItem.TextFrame(columns: 2), under: pictures)
         }
         let flow = proofread(page(pictures))
         for _ in 0..<4 {
@@ -257,15 +265,15 @@ struct RunaroundAcceptance {
     func textInFront() throws {
         let words = Copy.english(500, seed: 9).text
         var page = PageLayout(size: CGSize(width: 480, height: 420), items: [
-            .text("back", frame: CGRect(x: 0, y: 0, width: 480, height: 420), columns: 2),
-            .text("quote", frame: CGRect(x: 130, y: 120, width: 220, height: 130), rotation: 0.1,
+            .text(id: "back", frame: CGRect(x: 0, y: 0, width: 480, height: 420), columns: 2),
+            .text(id: "quote", frame: CGRect(x: 130, y: 120, width: 220, height: 130), rotation: .radians(0.1),
                   runaround: Runaround(.box, outset: 9)),
         ], stories: [
-            Story("words", text: words, frames: ["back"]),
-            Story("quote", text: Copy([.init(.headline, 7)]).text, frames: ["quote"]),
+            PageStory(id: "words", text: words, frames: ["back"]),
+            PageStory(id: "quote", text: Copy([.init(.headline, 7)]).text, frames: ["quote"]),
         ])
         let two = proofread(page, "a story of its own")
-        page.stories = [Story("words", text: words, frames: ["back", "quote"])]
+        page.stories = [PageStory(id: "words", text: words, frames: ["back", "quote"])]
         let one = proofread(page, "the same story")
         #expect(one[frame: "back"]!.lines.map(\.rect) == two[frame: "back"]!.lines.map(\.rect))
         #expect(try one.range(in: "quote").location == NSMaxRange(one.range(in: "back")))
@@ -280,8 +288,8 @@ struct RunaroundAcceptance {
         let middle = CGPoint(x: 240, y: 210)
         let away = CGPoint(x: Self.place.midX - middle.x, y: Self.place.midY - middle.y)
         var turned = page
-        turned["text"]!.rotation = angle
-        turned["picture"]!.rotation += angle
+        turned["text"]!.radians = angle
+        turned["picture"]!.radians += angle
         turned["picture"]!.frame.origin.x += away.x * cos(angle) - away.y * sin(angle) - away.x
         turned["picture"]!.frame.origin.y += away.x * sin(angle) + away.y * cos(angle) - away.y
         #expect(proofread(turned).looksLike(proofread(page)))
@@ -305,7 +313,7 @@ struct RunaroundAcceptance {
             $0.alignment = .justified
             $0.baseWritingDirection = direction
         }
-        let hair = Self.picture(CGRect(x: 200, y: -10, width: 0.5, height: 500), Runaround(.box))
+        let hair = Self.picture(CGRect(x: 200, y: -10, width: 0.5, height: 500), Runaround(.box, outset: 0))
         let lines = proofread(.filled(with: text, width: 480, height: 420, under: [hair])).stories[0].lines.map(\.rect)
         let rows = Dictionary(grouping: lines, by: \.minY).values.map { $0.sorted { $0.minX < $1.minX } }
         // A space is 3.4 wide.
@@ -322,9 +330,9 @@ struct RunaroundAcceptance {
         let bars = [whole.minY, whole.maxY - 40].map { CGRect(x: -10, y: $0, width: 500, height: 40) }
         let both = CGMutablePath()
         both.addRects(bars)
-        let one = Self.page(Runaround(.clippingPath), whole, clippingPath: .path(UnitPath(both, in: whole)))
-        var two = Self.page(Runaround(.box), bars[0])
-        two.items.append(Self.picture(id: "other", bars[1], Runaround(.box)))
+        let one = Self.page(Runaround(.clippingPath, outset: 0), whole, clippingPath: .path(UnitPath(both, in: whole)))
+        var two = Self.page(Runaround(.box, outset: 0), bars[0])
+        two.items.append(Self.picture(id: "other", bars[1], Runaround(.box, outset: 0)))
         for (name, page) in [("two items", two), ("two parts of one", one)] {
             let between = Self.lines(page, name).filter { $0.minY > bars[0].minY && $0.minY < bars[1].minY }
             #expect(between.count == 1 && abs((between.first?.minY ?? 0) - bars[0].maxY) < 0.02, "between \(name): \(between)")

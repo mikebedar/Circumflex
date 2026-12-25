@@ -2,7 +2,7 @@ import Circumflex
 import UIKit
 
 /// Styling a whole story at once, keeping the differences between its parts.
-extension Story {
+extension PageStory {
     /// The alignment most of the text has: on the left, if it doesn't say. Setting it aligns all of the text.
     var alignment: NSTextAlignment {
         get {

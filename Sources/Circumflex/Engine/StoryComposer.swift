@@ -5,7 +5,7 @@ import UIKit
 /// It goes through the story a paragraph at a time, and does no more for each than it has to: plan where its lines go if
 /// anything near it is different, and have TextKit set them if they then break differently.
 final class StoryComposer {
-    private var story: Story?
+    private var story: PageStory?
     private var frames: [FlowFrame] = []
     private var strip = GalleyStrip(frames: [])
     private var paragraphs: [Paragraph] = []
@@ -13,7 +13,7 @@ final class StoryComposer {
     private var isRightToLeft = false
     private var flow: StoryFlow?
 
-    func compose(_ story: Story, in frames: [FlowFrame]) -> StoryFlow {
+    func compose(_ story: PageStory, in frames: [FlowFrame]) -> StoryFlow {
         if let flow, story == self.story, frames == self.frames { return flow }
         if !story.isSet(like: self.story) { replaceText(with: story) }
         let strip = GalleyStrip(frames: frames, isRightToLeft: isRightToLeft), changes = strip.changes(from: self.strip)
@@ -27,7 +27,7 @@ final class StoryComposer {
     }
 
     /// Swaps the paragraphs that are different and keeps the rest, with all that's known about them.
-    private func replaceText(with story: Story) {
+    private func replaceText(with story: PageStory) {
         let text = story.text, string = text.string as NSString, old = paragraphs
         var above = 0, below = 0, start = 0, end = string.length
         while above < old.count, start < end {

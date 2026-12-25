@@ -4,27 +4,26 @@ import UIKit
 /// Two pages of Alice’s Adventures in Wonderland, a book whose printer had to do all of this by hand.
 enum AlicePage {
     static let layout = PageLayout(size: CGSize(width: 980, height: 640), items: [
-        .text("chapter", frame: CGRect(x: 64, y: 58, width: 372, height: 66)),
-        .text("down", frame: CGRect(x: 64, y: 142, width: 372, height: 440)),
+        .text(id: "chapter", frame: CGRect(x: 64, y: 58, width: 372, height: 66)),
+        .text(id: "down", frame: CGRect(x: 64, y: 142, width: 372, height: 440)),
         // The first line begins beside the top of the initial, and the others follow its leg down.
-        .picture("initial", initial.picture, frame: initial.frame(at: CGPoint(x: 62, y: 146), height: 84),
+        PageItem(id: "initial", frame: initial.frame(at: CGPoint(x: 62, y: 146), height: 84),
                  runaround: Runaround(.contour(initial.outline), outset: Edges(top: 0, left: 0, bottom: 6, right: 5),
-                                      side: .right)),
-        .picture("watch", Picture(Watch.image, clippingPath: .alphaChannel()),
-                 frame: CGRect(x: 304, y: 0, width: 156, height: 566),
-                 runaround: Runaround(.clippingPath, outset: 12, side: .left)),
-        .text("sad", frame: CGRect(x: 544, y: 66, width: 372, height: 118)),
-        .text("bend", frame: CGRect(x: 544, y: 225, width: 372, height: 364)),
+                                      side: .right), content: .picture(initial.picture)),
+        .picture(id: "watch", image: Watch.image, frame: CGRect(x: 304, y: 0, width: 156, height: 566),
+                 clippingPath: .alphaChannel(), runaround: Runaround(.clippingPath, side: .left)),
+        .text(id: "sad", frame: CGRect(x: 544, y: 66, width: 372, height: 118)),
+        .text(id: "bend", frame: CGRect(x: 544, y: 225, width: 372, height: 364)),
         // The words are the tail, and the page around it keeps out of their way.
-        .text("tale", frame: tale.frame, runaround: Runaround(.contour(.path(tale.outline)), outset: 14, side: .right)),
+        .text(id: "tale", frame: tale.frame, runaround: Runaround(.contour(.path(tale.outline)), outset: 14, side: .right)),
     ], stories: [
-        Story("chapter", text: .styled("CHAPTER I\n", bodoni("Book", 9.5), leading: 16, tracking: 2.4, alignment: .center,
-                                       spaceAfter: 6)
+        PageStory(id: "chapter", text: .styled("CHAPTER I\n", bodoni("Book", 9.5), leading: 16, tracking: 2.4, alignment: .center,
+                                               spaceAfter: 6)
             + .styled("Down the Rabbit-Hole", bodoni("BookIta", 27), leading: 34, alignment: .center), frames: ["chapter"]),
-        Story("down", text: .prose(down, text, leading: 16.1), frames: ["down"], wrapping: .bookish),
-        Story("sad", text: .prose(sad, text, leading: 16.1), frames: ["sad"], wrapping: .bookish),
-        Story("bend", text: .prose(bend, text, leading: 16.1), frames: ["bend"], wrapping: .bookish),
-        Story("tale", text: tale.text, frames: ["tale"]),
+        PageStory(id: "down", text: .prose(down, text, leading: 16.1), frames: ["down"], wrapping: .bookish),
+        PageStory(id: "sad", text: .prose(sad, text, leading: 16.1), frames: ["sad"], wrapping: .bookish),
+        PageStory(id: "bend", text: .prose(bend, text, leading: 16.1), frames: ["bend"], wrapping: .bookish),
+        PageStory(id: "tale", text: tale.text, frames: ["tale"]),
     ])
 
     private static let text = bodoni("Book", 11.85)

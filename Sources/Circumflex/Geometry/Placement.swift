@@ -20,5 +20,5 @@ struct Placement: Hashable, Sendable {
 }
 
 extension PageItem {
-    var placement: Placement { Placement(frame: frame, rotation: rotation) }
+    var placement: Placement { Placement(frame: frame, rotation: radians) }
 }

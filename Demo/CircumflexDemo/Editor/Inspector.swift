@@ -85,7 +85,12 @@ private struct TextFrameSection: View {
     let id: PageItem.ID
 
     var body: some View {
-        Section("Columns") {
+        Section("Text Frame") {
+            Picker("Shape", selection: $document.edited[textFrame: id].shape) {
+                Text("Box").tag(UnitPath.rectangle)
+                Text("Ellipse").tag(UnitPath.ellipse)
+            }
+            .accessibilityIdentifier("frame-shape")
             Stepper(value: $document.edited[textFrame: id].columns, in: 1...6) {
                 LabeledContent("Columns", value: document.page[textFrame: id].columns, format: .number)
             }
@@ -110,8 +115,8 @@ private struct ClippingPathSection: View {
                 ForEach(OutlineSource.allCases) { Text($0.title).tag($0) }
             }
             .accessibilityIdentifier("clipping-path")
-            if let threshold = document.page[picture: id].clippingPath?.tracing?.threshold {
-                LabeledSlider("Threshold", value: $document.edited[picture: id].clippingPath.tracing.threshold, in: 0.01...0.9,
+            if let threshold = document.page[picture: id].clippingPath?.threshold {
+                LabeledSlider("Threshold", value: $document.edited[picture: id].clippingPath.threshold, in: 0.01...0.9,
                               step: 0.01, note: Double(threshold).formatted(.percent.precision(.fractionLength(0))),
                               onEditingChanged: document.changeContinuously)
             }
@@ -147,13 +152,13 @@ private struct RunaroundSection: View {
                 Toggle("Inside out", isOn: $document.edited[runaround: id].isInverted)
                     .accessibilityIdentifier("inside-out")
                 if !document.page[runaround: id].isInverted {
-                    Picker("Text", selection: $document.edited[runaround: id].flow) {
-                        Text("Goes beside it").tag(Runaround.Flow.beside)
-                        Text("Jumps over it").tag(Runaround.Flow.jumpOver)
-                        Text("Jumps to the next column").tag(Runaround.Flow.jumpToNextColumn)
+                    Picker("Text", selection: $document.edited[runaround: id].behavior) {
+                        Text("Goes beside it").tag(Runaround.Behavior.beside)
+                        Text("Jumps over it").tag(Runaround.Behavior.jumpOver)
+                        Text("Jumps to the next column").tag(Runaround.Behavior.jumpToNextColumn)
                     }
-                    .accessibilityIdentifier("runaround-flow")
-                    if document.page[runaround: id].flow == .beside {
+                    .accessibilityIdentifier("runaround-behavior")
+                    if document.page[runaround: id].behavior == .beside {
                         Picker("Sides", selection: $document.edited[runaround: id].side) {
                             Text("Both").tag(Runaround.Side.both)
                             Text("Left").tag(Runaround.Side.left)
@@ -200,9 +205,9 @@ private struct PictureSection: View {
     var body: some View {
         Section("Picture") {
             Picker("Scaling", selection: $document.edited[picture: id].scaling) {
-                Text("Fit").tag(Picture.Scaling.fit)
-                Text("Fill").tag(Picture.Scaling.fill)
-                Text("Stretch").tag(Picture.Scaling.stretch)
+                Text("Fit").tag(PageItem.Picture.Scaling.fit)
+                Text("Fill").tag(PageItem.Picture.Scaling.fill)
+                Text("Stretch").tag(PageItem.Picture.Scaling.stretch)
             }
             .accessibilityIdentifier("scaling")
         }
@@ -295,13 +300,15 @@ enum OutlineSource: String, CaseIterable, Identifiable {
 }
 
 private extension Optional<ClippingPath> {
-    /// How the outline is traced, if it is.
-    var tracing: ClippingPath.Tracing {
-        get { self?.tracing ?? .init() }
+    /// How much there has to be of the picture in a place for it to count, if its outline is traced.
+    var threshold: CGFloat {
+        get { self?.threshold ?? 0 }
         set {
             switch self {
-            case .alphaChannel: self = .alphaChannel(newValue)
-            case .nonWhiteAreas: self = .nonWhiteAreas(newValue)
+            case .alphaChannel(_, let noise, let smoothness):
+                self = .alphaChannel(threshold: newValue, noise: noise, smoothness: smoothness)
+            case .nonWhiteAreas(_, let noise, let smoothness):
+                self = .nonWhiteAreas(threshold: newValue, noise: noise, smoothness: smoothness)
             case .path, nil: break
             }
         }
@@ -309,9 +316,9 @@ private extension Optional<ClippingPath> {
 }
 
 private extension ClippingPath {
-    var tracing: Tracing? {
+    var threshold: CGFloat? {
         switch self {
-        case .alphaChannel(let tracing), .nonWhiteAreas(let tracing): tracing
+        case .alphaChannel(let threshold, _, _), .nonWhiteAreas(let threshold, _, _): threshold
         case .path: nil
         }
     }

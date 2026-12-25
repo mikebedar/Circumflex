@@ -31,14 +31,14 @@ struct StoryComposerTests {
         story.append(Sample.text("Supercalifragilisticexpialidociousandthensomemorelettersafterthat ends.\n"))
         story.append(Sample.text(Sample.paragraphs(3)) { $0.alignment = .justified; $0.lineSpacing = 3; $0.paragraphSpacing = 6 })
         return PageLayout(size: CGSize(width: 780, height: 620), items: [
-            .text("body", frame: CGRect(x: 30, y: 30, width: 720, height: 360), columns: 3, insets: 8),
-            .text("more", frame: CGRect(x: 30, y: 410, width: 340, height: 180), columns: 2),
-            .text("last", frame: CGRect(x: 420, y: 420, width: 300, height: 150), rotation: -0.06),
-            .picture("box", Picture(UIImage()), frame: CGRect(x: 330, y: 150, width: 120, height: 90),
+            .text(id: "body", frame: CGRect(x: 30, y: 30, width: 720, height: 360), columns: 3, insets: 8),
+            .text(id: "more", frame: CGRect(x: 30, y: 410, width: 340, height: 180), columns: 2),
+            .text(id: "last", frame: CGRect(x: 420, y: 420, width: 300, height: 150), rotation: .radians(-0.06)),
+            .picture(id: "box", image: UIImage(), frame: CGRect(x: 330, y: 150, width: 120, height: 90),
                      runaround: Runaround(.box, outset: 12)),
-            .picture("jump", Picture(UIImage()), frame: CGRect(x: 60, y: 470, width: 60, height: 40),
-                     runaround: Runaround(.box, outset: 4, flow: .jumpOver)),
-        ], stories: [Story("story", text: story, frames: ["body", "more", "last"])])
+            .picture(id: "jump", image: UIImage(), frame: CGRect(x: 60, y: 470, width: 60, height: 40),
+                     runaround: Runaround(.box, outset: 4, behavior: .jumpOver)),
+        ], stories: [PageStory(id: "story", text: story, frames: ["body", "more", "last"])])
     }
 
     private func expectSame(_ a: PageFlow, _ b: PageFlow, _ comment: Comment, sourceLocation: SourceLocation = #_sourceLocation) {
@@ -79,9 +79,9 @@ struct StoryComposerTests {
     func keepsLines() throws {
         let composer = PageComposer()
         var page = PageLayout(size: CGSize(width: 700, height: 900), items: [
-            .text("a", frame: CGRect(x: 0, y: 0, width: 300, height: 500)),
-            .text("b", frame: CGRect(x: 350, y: 0, width: 300, height: 900)),
-        ], stories: [Story("s", text: Sample.text(Sample.paragraphs(6)), frames: ["a", "b"])])
+            .text(id: "a", frame: CGRect(x: 0, y: 0, width: 300, height: 500)),
+            .text(id: "b", frame: CGRect(x: 350, y: 0, width: 300, height: 900)),
+        ], stories: [PageStory(id: "s", text: Sample.text(Sample.paragraphs(6)), frames: ["a", "b"])])
         let before = try #require(composer.compose(page)[story: "s"])
         #expect(!before.isOverset)
         page["a"]?.frame.size.height = 330
@@ -117,8 +117,8 @@ struct StoryComposerTests {
         for first in ["One\nTwo\nThree", "", "\n", "One\nTwo\nTwo\nThree\n"] {
             let composer = PageComposer()
             var page = PageLayout(size: CGSize(width: 100, height: 300),
-                                  items: [.text("a", frame: CGRect(x: 0, y: 0, width: 100, height: 300))],
-                                  stories: [Story("s", text: Sample.text(first), frames: ["a"])])
+                                  items: [.text(id: "a", frame: CGRect(x: 0, y: 0, width: 100, height: 300))],
+                                  stories: [PageStory(id: "s", text: Sample.text(first), frames: ["a"])])
             _ = composer.compose(page)
             page.stories[0].text = Sample.text(string)
             let flow = composer.compose(page)
@@ -131,8 +131,8 @@ struct StoryComposerTests {
     func restyled() throws {
         let composer = PageComposer()
         var page = PageLayout(size: CGSize(width: 300, height: 300),
-                              items: [.text("a", frame: CGRect(x: 0, y: 0, width: 300, height: 300))],
-                              stories: [Story("s", text: Sample.text("Some words"), frames: ["a"])])
+                              items: [.text(id: "a", frame: CGRect(x: 0, y: 0, width: 300, height: 300))],
+                              stories: [PageStory(id: "s", text: Sample.text("Some words"), frames: ["a"])])
         let black = Render.text(of: page, composer.compose(page))
         let red = NSMutableAttributedString(attributedString: page.stories[0].text)
         red.addAttribute(.foregroundColor, value: UIColor.red, range: NSRange(location: 0, length: 4))
@@ -151,8 +151,8 @@ struct StoryComposerTests {
         text.append(NSAttributedString(attachment: attachment))
         text.append(Sample.text(" and more\nLast"))
         var page = PageLayout(size: CGSize(width: 200, height: 200),
-                              items: [.text("a", frame: CGRect(x: 0, y: 0, width: 200, height: 200))],
-                              stories: [Story("s", text: text, frames: ["a"])])
+                              items: [.text(id: "a", frame: CGRect(x: 0, y: 0, width: 200, height: 200))],
+                              stories: [PageStory(id: "s", text: text, frames: ["a"])])
         let composer = PageComposer(), first = composer.compose(page).stories[0].lines
         page.stories[0].text = text
         #expect(zip(first, composer.compose(page).stories[0].lines).allSatisfy { $0.fragment === $1.fragment }, "nothing has changed")
@@ -193,8 +193,8 @@ struct StoryComposerTests {
         for alignment in [NSTextAlignment.natural, .justified] {
             let text = Sample.text(string) { $0.alignment = alignment; $0.firstLineHeadIndent = 10 }
             let page = PageLayout(size: CGSize(width: 200, height: 100),
-                                  items: [.text("a", frame: CGRect(x: 0, y: 0, width: 200, height: 100))],
-                                  stories: [Story("s", text: text, frames: ["a"])])
+                                  items: [.text(id: "a", frame: CGRect(x: 0, y: 0, width: 200, height: 100))],
+                                  stories: [PageStory(id: "s", text: text, frames: ["a"])])
             let line = try #require(PageComposer().compose(page).stories[0].lines.first)
             #expect(line.rect.width < 180)
             #expect(abs(isRightToLeft ? 190 - line.rect.maxX : line.rect.minX - 10) < 0.1, "\(line.rect)")
@@ -206,9 +206,9 @@ struct StoryComposerTests {
         let hebrew = String(repeating: "שלום שורות, זהו טקסט ארוך מספיק כדי למלא יותר מטור אחד בעמוד. ", count: 9)
         let english = Sample.paragraphs(1), page = { (text: NSAttributedString) in
             PageLayout(size: CGSize(width: 700, height: 100), items: [
-                .text("a", frame: CGRect(x: 0, y: 0, width: 320, height: 100), columns: 3, gutter: 10),
-                .text("b", frame: CGRect(x: 380, y: 0, width: 300, height: 100), columns: 2, gutter: 10),
-            ], stories: [Story("s", text: text, frames: ["a", "b"])])
+                .text(id: "a", frame: CGRect(x: 0, y: 0, width: 320, height: 100), columns: 3, gutter: 10),
+                .text(id: "b", frame: CGRect(x: 380, y: 0, width: 300, height: 100), columns: 2, gutter: 10),
+            ], stories: [PageStory(id: "s", text: text, frames: ["a", "b"])])
         }
         let explicit = Sample.text(english) { $0.baseWritingDirection = .rightToLeft }
         let composer = PageComposer()
@@ -238,9 +238,10 @@ struct StoryComposerTests {
     func impossible(size: CGSize, fits: Bool) {
         for columns in [1, 3] {
             let page = PageLayout(size: CGSize(width: 300, height: 300), items: [
-                .text("a", frame: CGRect(origin: .zero, size: size), columns: columns, gutter: 0),
-                .picture("p", Picture(UIImage()), frame: CGRect(x: 20, y: 20, width: 50, height: 0), runaround: Runaround(.box)),
-            ], stories: [Story("s", text: Sample.text(Sample.paragraphs(1)), frames: ["a"])])
+                .text(id: "a", frame: CGRect(origin: .zero, size: size), columns: columns, gutter: 0),
+                .picture(id: "p", image: UIImage(), frame: CGRect(x: 20, y: 20, width: 50, height: 0),
+                         runaround: Runaround(.box, outset: 0)),
+            ], stories: [PageStory(id: "s", text: Sample.text(Sample.paragraphs(1)), frames: ["a"])])
             let story = PageComposer().compose(page).stories[0]
             #expect(story.isOverset != fits)
             #expect(story.lines.isEmpty != fits)
@@ -325,8 +326,9 @@ struct StoryComposerTests {
     @Test("Only the first of two stories gets a frame they both claim, and frames that aren't on the page are passed over")
     func claims() throws {
         let frame = CGRect(x: 0, y: 0, width: 300, height: 300)
-        let page = PageLayout(size: frame.size, items: [.text("a", frame: frame)], stories: [
-            Story("one", text: Sample.text("One"), frames: ["gone", "a", "a"]), Story("two", text: Sample.text("Two"), frames: ["a"]),
+        let page = PageLayout(size: frame.size, items: [.text(id: "a", frame: frame)], stories: [
+            PageStory(id: "one", text: Sample.text("One"), frames: ["gone", "a", "a"]),
+            PageStory(id: "two", text: Sample.text("Two"), frames: ["a"]),
         ])
         let flow = PageComposer().compose(page)
         #expect(flow[frame: "a"]?.text == "One")

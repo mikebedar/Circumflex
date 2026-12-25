@@ -10,7 +10,7 @@ struct PageComposerTests {
         let sheet = CGSize(width: 300, height: 400), column = CGRect(x: 20, y: 20, width: 260, height: 360)
         var page = PageLayout(size: CGSize(width: sheet.width, height: sheet.height * CGFloat(sheets)))
         page.items = (0..<sheets).map { number in
-            .text("text \(number)", frame: column.offsetBy(dx: 0, dy: sheet.height * CGFloat(number)), columns: 2)
+            .text(id: "text \(number)", frame: column.offsetBy(dx: 0, dy: sheet.height * CGFloat(number)), columns: 2)
         }
         for number in 0..<sheets * pictures {
             let image = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).image {
@@ -18,10 +18,12 @@ struct PageComposerTests {
             }
             let place = CGPoint(x: 30 + 47 * CGFloat(number % 5), y: 40 + sheet.height * CGFloat(number / pictures)
                 + 31 * CGFloat(number % pictures))
-            page.items.append(.picture("picture \(number)", Picture(image, clippingPath: .alphaChannel()),
-                                       frame: CGRect(origin: place, size: CGSize(width: 40, height: 40))))
+            page.items.append(.picture(id: "picture \(number)", image: image,
+                                       frame: CGRect(origin: place, size: CGSize(width: 40, height: 40)),
+                                       clippingPath: .alphaChannel()))
         }
-        page.stories = [Story("story", text: Sample.text(Sample.paragraphs(sheets * 2)), frames: (0..<sheets).map { "text \($0)" })]
+        page.stories = [PageStory(id: "story", text: Sample.text(Sample.paragraphs(sheets * 2)),
+                                  frames: (0..<sheets).map { "text \($0)" })]
         return page
     }
 
@@ -46,7 +48,7 @@ struct PageComposerTests {
         page["picture 9"]?.runaround = nil
         check("without a runaround")
         page["picture 9"]?.runaround = Runaround(.box, outset: 30)
-        page["text 1"]?.rotation = 0.2
+        page["text 1"]?.radians = 0.2
         check("with another, and a frame turned")
         page.remove("picture 9")
         check("gone")

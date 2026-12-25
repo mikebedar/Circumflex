@@ -47,8 +47,8 @@ struct TooWideTests {
             text.append(NSAttributedString(attachment: NSTextAttachment(image: image)))
             text.append(Sample.text(" " + words))
             let page = PageLayout.filled(with: text, width: 300, height: 600, wrapping: TextWrapping(mode), under: [
-                .picture("p", Picture(UIImage()), frame: CGRect(x: 120, y: 10, width: 60, height: 90),
-                         runaround: Runaround(.box)),
+                .picture(id: "p", image: UIImage(), frame: CGRect(x: 120, y: 10, width: 60, height: 90),
+                         runaround: Runaround(.box, outset: 0)),
             ])
             let story = PageComposer().compose(page).stories[0], lines = story.lines
             #expect(!story.isOverset)

@@ -16,7 +16,7 @@ final class PageDocument {
     let motion: Motion?
     var isMoving = false
     /// How many words of each story there's no room for. Stories that fit aren't in it.
-    private(set) var oversetWords: [Story.ID: Int] = [:]
+    private(set) var oversetWords: [PageStory.ID: Int] = [:]
 
     @ObservationIgnored weak var undoManager: UndoManager?
     /// How long things have been moving, in seconds.
@@ -95,7 +95,7 @@ final class PageDocument {
 
     var selectedItem: PageItem? { selection.flatMap { page[$0] } }
     /// The story in the selected frame.
-    var selectedStory: Story? { selection.flatMap(page.story(in:)) }
+    var selectedStory: PageStory? { selection.flatMap(page.story(in:)) }
 
     func deleteSelection() {
         guard let selection else { return }
@@ -113,7 +113,7 @@ final class PageDocument {
     }
 
     func addPicture(_ image: UIImage, clippingPath: ClippingPath) {
-        add(.picture(UUID().uuidString, Picture(image, clippingPath: clippingPath), frame: middle(width: 130, height: 200)))
+        add(.picture(image: image, frame: middle(width: 130, height: 200), clippingPath: clippingPath))
     }
 
     /// Adds a picture from outside the app, with its middle at a place on the page. Whatever can be seen through is cut away.
@@ -122,13 +122,12 @@ final class PageDocument {
         let size = picture.image.size, scale = 240 / max(size.width, size.height, 1)
         var frame = middle(width: size.width * scale, height: size.height * scale)
         if let place { frame.origin = CGPoint(x: place.x - frame.width / 2, y: place.y - frame.height / 2) }
-        add(.picture(UUID().uuidString, Picture(picture.image, clippingPath: picture.canBeSeenThrough ? .alphaChannel() : nil),
-                     frame: frame))
+        add(.picture(image: picture.image, frame: frame, clippingPath: picture.canBeSeenThrough ? .alphaChannel() : nil))
     }
 
     /// Starts a story in a frame that has none.
     func addStory(to frame: PageItem.ID) {
-        edited.stories.append(Story(text: .body("Write something here."), frames: [frame]))
+        edited.stories.append(PageStory(text: .body("Write something here."), frames: [frame]))
     }
 
     private func add(_ item: PageItem) {
@@ -144,7 +143,7 @@ final class PageDocument {
     // MARK: Text that doesn't fit
 
     func note(_ flow: PageFlow) {
-        var words: [Story.ID: Int] = [:]
+        var words: [PageStory.ID: Int] = [:]
         for story in flow.stories {
             words[story.id] = story.oversetText?.string.split(whereSeparator: \.isWhitespace).count
         }
@@ -156,18 +155,18 @@ final class PageDocument {
 ///
 /// Undo can take an item away while its inspector is still on the screen, so none of these fail when there isn't one.
 extension PageLayout {
-    subscript(textFrame id: PageItem.ID) -> TextFrame {
-        get { self[id]?.textFrame ?? TextFrame() }
+    subscript(textFrame id: PageItem.ID) -> PageItem.TextFrame {
+        get { self[id]?.textFrame ?? PageItem.TextFrame() }
         set { self[id]?.textFrame = newValue }
     }
 
-    subscript(picture id: PageItem.ID) -> Picture {
-        get { self[id]?.picture ?? Picture(UIImage()) }
+    subscript(picture id: PageItem.ID) -> PageItem.Picture {
+        get { self[id]?.picture ?? PageItem.Picture(UIImage()) }
         set { self[id]?.picture = newValue }
     }
 
     subscript(runaround id: PageItem.ID) -> Runaround {
-        get { self[id]?.runaround ?? Runaround(.box, outset: 12) }
+        get { self[id]?.runaround ?? Runaround(.box) }
         set { self[id]?.runaround = newValue }
     }
 
@@ -176,12 +175,12 @@ extension PageLayout {
         set {
             guard newValue != self[hasRunaround: id] else { return }
             let shape = self[id]?.picture == nil ? Runaround.Shape.box : .clippingPath
-            self[id]?.runaround = newValue ? Runaround(shape, outset: 12) : nil
+            self[id]?.runaround = newValue ? Runaround(shape) : nil
         }
     }
 
-    subscript(story id: Story.ID) -> Story {
-        get { stories.first { $0.id == id } ?? Story(id, text: NSAttributedString(), frames: []) }
+    subscript(story id: PageStory.ID) -> PageStory {
+        get { stories.first { $0.id == id } ?? PageStory(id: id, text: NSAttributedString(), frames: []) }
         set { if let index = stories.firstIndex(where: { $0.id == id }) { stories[index] = newValue } }
     }
 }

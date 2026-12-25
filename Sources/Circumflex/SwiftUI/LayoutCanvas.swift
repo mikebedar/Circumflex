@@ -22,7 +22,7 @@ public struct LayoutCanvas: UIViewRepresentable {
     @Binding private var page: PageLayout
     private let selection: Binding<PageItem.ID?>?
     private let tool: LayoutCanvasView.Tool
-    private var guides: LayoutCanvasView.Guides = .overset
+    private var guides: LayoutCanvasView.Guides = []
     private var onFlowChange: ((PageFlow) -> Void)?
 
     /// - Parameters:
@@ -35,7 +35,7 @@ public struct LayoutCanvas: UIViewRepresentable {
         self.tool = tool
     }
 
-    /// Chooses the lines that are drawn over the page to show how it's put together.
+    /// Chooses the lines that are drawn over the page to show how it's put together. There are none unless you ask for them.
     public func guides(_ guides: LayoutCanvasView.Guides) -> LayoutCanvas {
         var canvas = self
         canvas.guides = guides

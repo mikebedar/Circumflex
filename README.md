@@ -48,8 +48,10 @@ They're all in the [demo app](#the-demo), where you can take hold of anything on
 
 - **Text runs around anything.** A picture's clipping path can be any path at all: concave, hollow, in several pieces or
   crossing itself. Trace it from the picture, draw it in code, or draw it with a finger. Text follows it at the distance you
-  set, on both sides, on one, or only inside it.
+  set, on both sides or on one.
 - **Other text, too.** Put a quote in the middle of a story, and the story comes up to every one of its lines.
+- **Text fills any shape.** A circle, a letter, the outline of a whale: give a text frame a shape, and its columns are cut out of
+  that.
 - **Lines break well.** Balanced lines for headlines, lines chosen for the paragraph as a whole for body text, or plain
   filling. Each paragraph can have its own way. Hyphenation and hanging punctuation are options.
 - **Columns.** A text frame has as many as you need, with the gutter and margins you choose. Hebrew and Arabic fill them from
@@ -65,7 +67,7 @@ In Xcode, choose File › Add Package Dependencies… and enter `https://github.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/mikebedar/Circumflex", from: "1.0.0"),
+    .package(url: "https://github.com/mikebedar/Circumflex", from: "1.1.0"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: ["Circumflex"]),
@@ -78,7 +80,7 @@ iOS 26 SDK, so Xcode 26 ought to do as well.
 ## SwiftUI
 
 Lay out your views as you always do, and put a `TextFlowFrame` wherever there should be text. The text fills the first,
-carries on in the next, and runs around every view with a `textRunaround`.
+carries on in the next, and runs around every view with a `textFlowsAround`.
 
 ```swift
 import Circumflex
@@ -91,23 +93,24 @@ struct Article: View {
 
     var body: some View {
         TextFlow(story, wrapping: .optimal) {
-            ZStack {
-                TextFlowFrame(columns: 2, gutter: 20)
-                Image(uiImage: amphora)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 180)
-                    .textRunaround(outlineOf: amphora, outset: 14)
-                    .position(place)
-                    .gesture(DragGesture().onChanged { place = $0.location })
-            }
+            TextFlowFrame(columns: 2, gutter: 20)
+            Image(uiImage: amphora)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 180)
+                .textFlowsAround(outlineOf: amphora, outset: 14)
+                .position(place)
+                .gesture(DragGesture().onChanged { place = $0.location })
         }
     }
 }
 ```
 
-`textRunaround(Circle())` follows a shape instead, and `textRunaround()` the view's own box. Positions, offsets, rotation,
-scaling and animation all take the text with them.
+Views that you put straight into a flow lie on top of each other, as in a `ZStack`. To lay them out any other way, use the stacks
+and grids you know.
+
+`textFlowsAround(Circle())` follows a shape instead, and `textFlowsAround()` the view's own box. Positions, offsets, rotation,
+scaling and animation all take the text with them. A shape can have the text inside it, too: `TextFlowFrame(shape: Circle())`.
 
 Style the text as you would for a `Text`. Fonts, colors and Markdown carry over. Text without a font of its own takes the
 environment's, with Dynamic Type, line spacing and alignment. SwiftUI keeps `foregroundStyle`, `kerning`, `tracking`,
@@ -118,14 +121,16 @@ other font a `UIFont`.
 A few things that are good to know:
 
 - **Height.** A frame takes the height it's offered. Where it isn't offered one, as in a `ScrollView` or a `List`, it's as tall
-  as its text needs, pictures included. Put the scroll view around the flow, not inside it. On iOS 18 a `List` makes its rows
-  a little taller than they ask to be, and the frame with them. `fixedSize(horizontal: false, vertical: true)` on the flow
-  keeps it as tall as its text.
-- **Chains.** A frame that isn't offered a height takes all the text that's left, so every frame but the last needs one. The
-  frames all have to be there, too: text skips those that a `LazyVStack`, a `List` or a `TabView` with pages hasn't loaded.
+  as its text needs, pictures included. Several frames like that share the text, and they're all as tall as each other. If you
+  give some of them a height, the others share the rest. Put the scroll view around the flow, not inside it.
+- **Lists.** On iOS 18 a `List` makes its rows a little taller than they ask to be, and the frame with them.
+  `fixedSize(horizontal: false, vertical: true)` on the flow keeps it as tall as its text. A `List` also doesn't notice when a
+  `LazyVGrid` in it would like to be another height, so have a `Grid` there.
+- **Chains.** Text fills the frames in the order they're written in, or the way you number them with `order`. They all have to be
+  there: text skips those that a `LazyVStack`, a `List` or a `TabView` with pages hasn't loaded.
 - **Column widths.** The columns of a frame are all equally wide. For a narrow one beside a wide one, give each a frame of its
   own: `HStack(spacing: 20) { TextFlowFrame().frame(width: 120); TextFlowFrame() }`.
-- **Outlines.** Keep the `UIImage` that you give to `textRunaround(outlineOf:)`. It's traced once, so one that's made in `body`
+- **Outlines.** Keep the `UIImage` that you give to `textFlowsAround(outlineOf:)`. It's traced once, so one that's made in `body`
   is traced again and again.
 - **Text that doesn't fit.** `onFlowChange` tells you where the text went, and `oversetText` is what's left over.
 - **Touches.** A tap on the text counts for the button or gesture that the text is part of. What the text runs around keeps its
@@ -146,14 +151,12 @@ struct Essay: View {
 
     var body: some View {
         TextFlow(story, wrapping: .optimal) {
-            ZStack {
-                TextFlowFrame(columns: 2, gutter: 28)
-                Text(quote)
-                    .font(.title.italic())
-                    .multilineTextAlignment(.center)
-                    .frame(width: 280)
-                    .textRunaround(.lines, outset: 16)
-            }
+            TextFlowFrame(columns: 2, gutter: 28)
+            Text(quote)
+                .font(.title.italic())
+                .multilineTextAlignment(.center)
+                .frame(width: 280)
+                .textFlowsAround(.lines, outset: 16)
         }
     }
 }
@@ -187,15 +190,15 @@ struct Editor: View {
 
     init(guitar: UIImage, headline: AttributedString, article: AttributedString) {
         var page = PageLayout(size: CGSize(width: 612, height: 792), items: [
-            .text("headline", frame: CGRect(x: 36, y: 36, width: 540, height: 80)),
-            .text("left", frame: CGRect(x: 36, y: 130, width: 340, height: 626), columns: 2),
-            .text("right", frame: CGRect(x: 396, y: 330, width: 180, height: 426)),
-            .picture("guitar", Picture(guitar, clippingPath: .alphaChannel()),
-                     frame: CGRect(x: 200, y: 260, width: 260, height: 260)),
+            .text(id: "headline", frame: CGRect(x: 36, y: 36, width: 540, height: 80)),
+            .text(id: "left", frame: CGRect(x: 36, y: 130, width: 340, height: 626), columns: 2),
+            .text(id: "right", frame: CGRect(x: 396, y: 330, width: 180, height: 426)),
+            .picture(id: "guitar", image: guitar, frame: CGRect(x: 200, y: 260, width: 260, height: 260),
+                     clippingPath: .alphaChannel()),
         ])
         page.stories = [
-            Story("title", text: headline, frames: ["headline"], wrapping: .balanced),
-            Story("body", text: article, frames: ["left", "right"], wrapping: .optimal),
+            PageStory(id: "title", text: headline, frames: ["headline"], wrapping: .balanced),
+            PageStory(id: "body", text: article, frames: ["left", "right"], wrapping: .optimal),
         ]
         _page = State(initialValue: page)
     }
@@ -209,6 +212,9 @@ struct Editor: View {
 ```
 
 The canvas has no paper of its own, which is why there's a white background. Text that has no color is black, in dark mode too.
+Nothing is drawn over the page unless you ask for it: the edges of the frames and the links between them, as here, or a mark on
+every story that doesn't fit (`.overset`).
+
 Photos can be as large as they come out of the camera. They're shown with no more pixels than the screen has for them, and other
 threads prepare those ahead of time.
 
@@ -249,26 +255,32 @@ A **clipping path** says which part of a picture shows:
 
 A **runaround** says how text keeps clear of an item. It can follow the clipping path, the box, or an outline of its own that
 the picture isn't clipped to. A picture that's added with `.picture(…)` has one that follows its clipping path, or its box if it
-has none, 12 points away. In a `Runaround(…)` you make yourself, the `outset` is 0 unless you give it one.
+has none.
 
 A text frame has no runaround until you give it one. Then the text behind it goes around its box, or around the lines of the text
 in it. That's how to put a quote on a page:
 
 ```swift
-page.items.append(.text("quote", frame: CGRect(x: 106, y: 560, width: 200, height: 120),
-                        runaround: Runaround(.lines, outset: 12)))
-page.stories.append(Story("quote", text: quote, frames: ["quote"], wrapping: .balanced))
+page.items.append(.text(id: "quote", frame: CGRect(x: 106, y: 560, width: 200, height: 120),
+                        runaround: Runaround(.lines)))
+page.stories.append(PageStory(id: "quote", text: quote, frames: ["quote"], wrapping: .balanced))
 ```
 
 | Setting | |
 |---|---|
 | `shape` | `.clippingPath`, `.box`, `.contour(…)`, or the `.lines` of the text in a frame |
-| `outset` | How far text stays away, the same all around or different on each side |
+| `outset` | How far text stays away: 12 points unless you say otherwise, the same all around or different on each side |
 | `side` | `.both`, `.left`, `.right`, or `.largest` for whichever has more room |
-| `flow` | `.beside` it, `.jumpOver` it, or `.jumpToNextColumn` |
+| `behavior` | Text goes on `.beside` it, or below it (`.jumpOver`), or in the next column (`.jumpToNextColumn`) |
 | `isInverted` | Text runs only inside the shape |
 | `ignoresHoles` | Whether text stays out of the holes in a shape |
-| `minimumLineWidth` | Gaps narrower than this are left empty |
+| `minimumTextWidth` | Gaps narrower than this are left empty |
+
+A text frame can have a **shape**, which its text fills. It can be any `UnitPath`, and the frame's `insets` follow its outline:
+
+```swift
+page["right"]?.textFrame = PageItem.TextFrame(insets: 8, shape: .ellipse)
+```
 
 ## Wrapping
 
@@ -331,7 +343,7 @@ too, from Photos or by dropping them on it. To run it on a device, choose your t
 ## What it doesn't do
 
 - Text on the page is for reading. There's no insertion point and no selection, and links in it can't be tapped. Edit it
-  somewhere else and set `Story.text`.
+  somewhere else and set `PageStory.text`.
 - Lists made with `NSTextList` are set without their bullets or numbers. Put those in the text.
 - Pictures and Genmoji can be part of the text, but views can't (`NSTextAttachmentViewProvider`).
 - The subject of an ordinary photo isn't found for you. VisionKit can lift it (`ImageAnalysisInteraction.subjects`), and the

@@ -14,10 +14,12 @@ struct LinkedFramesAcceptance {
     private static func page(_ chain: [PageItem.ID], _ text: NSAttributedString = words) -> PageLayout {
         var items = ["a", "b", "c", "d", "e"].enumerated().map { index, id in
             let step = CGFloat(index)
-            return PageItem.text(id, frame: CGRect(x: 560 - 140 * step, y: 200 - 40 * step, width: 130, height: 180 + 10 * step))
+            return PageItem.text(id: id,
+                                 frame: CGRect(x: 560 - 140 * step, y: 200 - 40 * step, width: 130, height: 180 + 10 * step))
         }
-        items.append(.picture("picture", Picture(Artwork.photograph.image), frame: CGRect(x: 0, y: 450, width: 40, height: 40)))
-        return PageLayout(size: CGSize(width: 700, height: 500), items: items, stories: [Story("story", text: text, frames: chain)])
+        items.append(.picture(id: "picture", image: Artwork.photograph.image, frame: CGRect(x: 0, y: 450, width: 40, height: 40)))
+        return PageLayout(size: CGSize(width: 700, height: 500), items: items,
+                          stories: [PageStory(id: "story", text: text, frames: chain)])
     }
 
     /// Sets a page with a composer that's been used, and checks it against every rule and against one that hasn't been.
@@ -115,7 +117,7 @@ struct LinkedFramesAcceptance {
     func refused() throws {
         let composer = PageComposer()
         var page = Self.page(["a", "b"])
-        page.stories.append(Story("other", text: Sample.text("In the way."), frames: ["c"]))
+        page.stories.append(PageStory(id: "other", text: Sample.text("In the way."), frames: ["c"]))
         let before = Self.compose(page, composer), left = try #require(before.stories[0].oversetRange)
         #expect(throws: PageLayout.LinkError.notATextFrame("picture")) { try page.link("b", to: "picture") }
         #expect(throws: PageLayout.LinkError.alreadyLinked("b")) { try page.link("c", to: "b") }
@@ -135,7 +137,7 @@ struct LinkedFramesAcceptance {
         let composer = PageComposer()
         var page = Self.page([])
         page.stories = [["a"], ["b", "e"], ["d", "c"]].enumerated().map {
-            Story("story\($0)", text: Copy.english(90 + 30 * $0, seed: UInt64($0)).text, frames: $1)
+            PageStory(id: "story\($0)", text: Copy.english(90 + 30 * $0, seed: UInt64($0)).text, frames: $1)
         }
         let before = Self.compose(page, composer)
         page.stories[1].text = Copy.english(200, seed: 9).text
@@ -156,14 +158,14 @@ struct LinkedFramesAcceptance {
             ("a", 2, 0.4, 170), ("b", 1, -1.2, 60), ("c", 3, 0, 210), ("d", 1, .pi, 100), ("e", 2, 2, 150),
         ]
         for (id, columns, angle, width) in shapes {
-            page[id]?.textFrame = TextFrame(columns: columns, gutter: 9, insets: columns == 2 ? 6 : 0)
-            page[id]?.rotation = angle
+            page[id]?.textFrame = PageItem.TextFrame(columns: columns, gutter: 9, insets: columns == 2 ? 6 : 0)
+            page[id]?.radians = angle
             page[id]?.frame.size.width = width
         }
         for (index, corner) in [CGPoint(x: 285, y: 175), CGPoint(x: 425, y: 215), CGPoint(x: 45, y: 115)].enumerated() {
-            page.items.append(.picture("picture\(index)", Picture(Artwork.photograph.image, clippingPath: .path(.star)),
+            page.items.append(.picture(id: "picture\(index)", image: Artwork.photograph.image,
                                        frame: CGRect(origin: corner, size: CGSize(width: 90, height: 90)),
-                                       runaround: Runaround(.clippingPath, outset: 5)))
+                                       clippingPath: .path(.star), runaround: Runaround(.clippingPath, outset: 5)))
         }
         let flow = Self.compose(page, composer)
         #expect(flow.stories[0].frames.allSatisfy { $0.lines.count > 3 })
@@ -176,8 +178,8 @@ struct LinkedFramesAcceptance {
         case "too small": page["b"]?.frame.size = CGSize(width: 5, height: 5)
         case "no size": page["b"]?.frame.size = .zero
         default:
-            page.items.append(.picture("cover", Picture(Artwork.photograph.image), frame: page["b"]!.frame.insetBy(dx: -5, dy: -5),
-                                       runaround: Runaround(.box)))
+            page.items.append(.picture(id: "cover", image: Artwork.photograph.image,
+                                       frame: page["b"]!.frame.insetBy(dx: -5, dy: -5), runaround: Runaround(.box, outset: 0)))
         }
         let flow = Self.compose(page, PageComposer())
         #expect(try flow[frame: "b"]?.lines.isEmpty == true && flow.range(in: "c").location == NSMaxRange(flow.range(in: "a")))
