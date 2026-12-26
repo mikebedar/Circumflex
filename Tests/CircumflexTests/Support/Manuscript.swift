@@ -139,9 +139,12 @@ final class Manuscript {
     }
 
     /// How much space there is between the letters at `offset` because they're spread apart.
-    func tracking(at offset: Int) -> CGFloat {
+    func tracking(at offset: Int) -> CGFloat { space(.tracking, at: offset) }
+    func kerning(at offset: Int) -> CGFloat { space(.kern, at: offset) }
+
+    private func space(_ key: NSAttributedString.Key, at offset: Int) -> CGFloat {
         guard offset >= 0, offset < text.length else { return 0 }
-        return max(0, text.attribute(.tracking, at: offset, effectiveRange: nil) as? CGFloat ?? 0)
+        return max(0, text.attribute(key, at: offset, effectiveRange: nil) as? CGFloat ?? 0)
     }
 
     /// How wide what a line shows is, with the hyphen it ends in.

@@ -15,15 +15,15 @@ final class CircumflexDemoUITests: XCTestCase {
 
     /// The list comes in when its button is touched, and when a finger pulls it in from the edge of the screen.
     func testOpeningTheListOfPages() {
-        open("columns")
-        choose("links")
-        _ = item("first")
+        open("pictures")
+        choose("magazine")
+        _ = item("jar")
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
         drag(from: edge, to: edge.withOffset(CGVector(dx: 300, dy: 0)))
-        let row = app.buttons["page-columns"]
+        let row = app.buttons["page-pictures"]
         XCTAssertTrue(row.waitForExistence(timeout: 5), "The list of pages didn't come along with the finger")
         row.tap()
-        _ = item("three")
+        _ = item("pear")
     }
 
     // MARK: Moving and resizing
@@ -236,6 +236,49 @@ final class CircumflexDemoUITests: XCTestCase {
         undo()
         check("After undoing that")
         XCTAssertEqual(words(in: "chapter"), all, "Words went missing")
+    }
+
+    /// The lines of a poem slide aside for a balloon, and go back when it has gone. None of them is broken, so the poem stays as
+    /// long as it was. It gets longer as soon as its text goes beside the balloon.
+    func testDraggingABalloonThroughAPoem() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        open("sliding")
+        let balloon = item("balloon"), poem = item("poem")
+        // The page moves over when the inspector opens, so that's done before there are any pictures of it.
+        balloon.tap()
+        _ = control(app.buttons["runaround-shape"])
+        func end(of photograph: Photograph) -> CGFloat { photograph.extent(of: .ink, in: poem.frame)?.maxY ?? 0 }
+        /// To the foot of the page, where it's too far from the poem to move any of it.
+        func putAway() {
+            let place = middle(of: balloon)
+            drag(from: place, to: place.withOffset(CGVector(dx: 0, dy: item("try").frame.midY + 40 - balloon.frame.midY)))
+        }
+        putAway()
+        let before = photograph()
+
+        drag(from: middle(of: balloon), to: middle(of: poem))
+        let after = photograph()
+        XCTAssertNotNil(after.change(since: before, in: poem.frame.divided(atDistance: 60, from: .maxXEdge).slice),
+                        "No line made way for the balloon")
+        XCTAssertEqual(end(of: after), end(of: before), accuracy: 2, "A line was broken")
+
+        balloon.tap()
+        let behavior = app.buttons["runaround-behavior"]
+        // It's further down in the inspector.
+        let shape = control(app.buttons["runaround-shape"]).coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+        shape.press(forDuration: 0.05, thenDragTo: shape.withOffset(CGVector(dx: 0, dy: -250)), withVelocity: .default,
+                    thenHoldForDuration: 0.1)
+        XCTAssertTrue(behavior.waitForExistence(timeout: 5))
+        XCTAssertTrue("\(behavior.label) \(behavior.value ?? "")".contains("Slides aside for it"))
+        behavior.tap()
+        app.buttons["Goes beside it"].tap()
+        XCTAssertTrue(behavior.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(end(of: photograph()), end(of: before) + 20, "The text beside the balloon isn't broken anew")
+        undo()
+        XCTAssertNil(photograph().change(since: after, in: poem.frame), "Undo didn't make the lines whole again")
+
+        putAway()
+        XCTAssertNil(photograph().change(since: before, in: poem.frame), "The lines didn't go back")
     }
 
     // MARK: Typing

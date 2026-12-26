@@ -53,17 +53,22 @@ struct Photograph {
     /// The smallest rectangle around everything that's changed in part of the screen since another photograph, or `nil` if it
     /// looks the same.
     func change(since other: Photograph, in part: CGRect) -> CGRect? {
-        let part = inPixels(part)
-        var changed = CGRect.null
-        for y in part.rows {
-            for x in part.columns {
-                let start = (y * width + x) * 4
-                if (start..<start + 4).contains(where: { abs(Int(pixels[$0]) - Int(other.pixels[$0])) > 2 }) {
-                    changed = changed.union(CGRect(x: x, y: y, width: 1, height: 1))
-                }
-            }
+        box(in: part) { x, y in
+            let start = (y * width + x) * 4
+            return (start..<start + 4).contains { abs(Int(pixels[$0]) - Int(other.pixels[$0])) > 2 }
         }
-        return changed.isNull ? nil : changed.applying(CGAffineTransform(scaleX: 1 / scale, y: 1 / scale))
+    }
+
+    /// The smallest rectangle around all there is of something in part of the screen, or `nil` if there's nothing.
+    func extent(of kind: Kind, in part: CGRect) -> CGRect? { box(in: part) { self.kind($0, $1) == kind } }
+
+    private func box(in part: CGRect, around counts: (Int, Int) -> Bool) -> CGRect? {
+        let part = inPixels(part)
+        var box = CGRect.null
+        for y in part.rows {
+            for x in part.columns where counts(x, y) { box = box.union(CGRect(x: x, y: y, width: 1, height: 1)) }
+        }
+        return box.isNull ? nil : box.applying(CGAffineTransform(scaleX: 1 / scale, y: 1 / scale))
     }
 
     /// How much there is of something in part of the screen, in square points. Text that has only moved comes to as much ink as

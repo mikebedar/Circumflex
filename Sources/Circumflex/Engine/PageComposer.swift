@@ -16,15 +16,15 @@ public final class PageComposer {
         var flows: [Int: StoryFlow] = [:], used: [PageStory.ID: StoryComposer] = [:], settings: [PageItem.ID: Setting] = [:]
         for chain in page.order {
             let (story, places) = page.chains[chain]
-            let frames = places.map { place in
+            let chained = places.map { place in
                 let item = page.items[place], before = self.settings[item.id]
                 let setting = Setting(item, nearby: page.inFront(of: place), contours, before: before)
                 settings[item.id] = setting
-                return setting.frame
+                return setting
             }
-            let composer = composers[story.id] ?? StoryComposer()
+            let composer = composers[story.id] ?? StoryComposer(), frames = chained.map(\.frame)
             used[story.id] = composer
-            let flow = composer.compose(story, in: frames)
+            let flow = composer.compose(story, in: frames).slidAside(for: chained.map(\.passing), in: frames)
             flows[chain] = flow
             page.take(flow, of: chain)
         }
@@ -36,16 +36,23 @@ public final class PageComposer {
     /// A text frame and what's in front of it. When something is moved, most of the others stay as they are, so they're kept.
     private struct Setting {
         let frame: FlowFrame
+        /// What its text isn't set around, because its lines only slide aside for it.
+        let passing: [Obstacle]
         private let item: PageItem
         private let nearby: [PageItem]
 
         init(_ item: PageItem, nearby: [PageItem], _ contours: ContourCache, before: Setting?) {
             self.item = item
             self.nearby = nearby
-            if let before, before.item == item, before.nearby == nearby { frame = before.frame; return }
+            if let before, before.item == item, before.nearby == nearby {
+                (frame, passing) = (before.frame, before.passing)
+                return
+            }
             let size = item.box.size
             let obstacles = (nearby + item.edge).compactMap { Obstacle($0, over: item, contours: contours, margin: size.width) }
-            frame = FlowFrame(id: item.id, size: size, textFrame: item.textFrame ?? PageItem.TextFrame(), obstacles: obstacles)
+            frame = FlowFrame(id: item.id, size: size, textFrame: item.textFrame ?? PageItem.TextFrame(),
+                              obstacles: obstacles.filter { !$0.slidesLines })
+            passing = obstacles.filter(\.slidesLines)
         }
     }
 

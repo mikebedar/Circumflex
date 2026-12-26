@@ -34,7 +34,7 @@ struct GalleyStrip {
     /// Every column has the same length of strip to itself, however tall it is, so that changing one doesn't move the rest.
     private static let pitch: CGFloat = 1_000_000
     /// How far a line may overhang the foot of a column or what it's next to, to allow for rounding.
-    private static let tolerance: CGFloat = 0.01
+    static let tolerance: CGFloat = 0.01
 
     init(frames: [FlowFrame], isRightToLeft: Bool = false) {
         var columns: [Column] = []

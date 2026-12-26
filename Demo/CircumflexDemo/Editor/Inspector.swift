@@ -154,11 +154,12 @@ private struct RunaroundSection: View {
                 if !document.page[runaround: id].isInverted {
                     Picker("Text", selection: $document.edited[runaround: id].behavior) {
                         Text("Goes beside it").tag(Runaround.Behavior.beside)
+                        Text("Slides aside for it").tag(Runaround.Behavior.slideAside)
                         Text("Jumps over it").tag(Runaround.Behavior.jumpOver)
                         Text("Jumps to the next column").tag(Runaround.Behavior.jumpToNextColumn)
                     }
                     .accessibilityIdentifier("runaround-behavior")
-                    if document.page[runaround: id].behavior == .beside {
+                    if [.beside, .slideAside].contains(document.page[runaround: id].behavior) {
                         Picker("Sides", selection: $document.edited[runaround: id].side) {
                             Text("Both").tag(Runaround.Side.both)
                             Text("Left").tag(Runaround.Side.left)

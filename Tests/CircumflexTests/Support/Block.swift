@@ -27,10 +27,13 @@ struct Block: Equatable {
             let text = manuscript.substring(line.range), rect = line.rect
             if text.unicodeScalars.allSatisfy(blank.contains) { continue }
             let paragraph = manuscript.paragraphs[manuscript.paragraph(at: line.range.location)]
-            let width = manuscript.width(of: line), spaces = manuscript.widthOfSpaces(endingIn: line.range)
+            // They're smaller if the line slid aside and ran out of room.
+            let width = manuscript.width(of: line) * line.squeeze.width
+            let spaces = manuscript.widthOfSpaces(endingIn: line.range) * line.squeeze.width
             // How far TextKit and Core Text may be apart. Whether the space after a letter that's spread apart counts is open.
             let end = NSMaxRange(manuscript.inked(line.range)) - 1
-            let slack = 0.6 + manuscript.tracking(at: line.range.location) + manuscript.tracking(at: end)
+            func spread(at offset: Int) -> CGFloat { max(manuscript.tracking(at: offset), manuscript.kerning(at: offset)) }
+            let slack = 0.6 + spread(at: line.range.location) + spread(at: end)
 
             var least = rect.minX...rect.maxX, most = least
             if text.unicodeScalars.first.map(blank.contains) == true || text.trimmingCharacters(in: .newlines).hasSuffix("\t") {

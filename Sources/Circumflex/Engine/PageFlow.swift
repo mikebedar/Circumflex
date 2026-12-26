@@ -80,9 +80,11 @@ public struct LineFlow {
     /// The line's box: from where its text starts to where it ends, and as tall as the line. The spaces it ends in are part of
     /// it, as far as they fit in the column. If it runs from right to left, those are at its left, but before iOS 26 at its
     /// right, and if it ends in a tab TextKit has the box in the wrong place.
-    public let rect: CGRect
+    ///
+    /// Of a line that has slid aside, it's the box where it went, and narrower if there was too little room for it.
+    public internal(set) var rect: CGRect
     /// The y of the baseline.
-    public let baseline: CGFloat
+    public internal(set) var baseline: CGFloat
     /// The text in it, as a range of the story's text.
     public let range: NSRange
     /// The text in it, with the spaces or the separator it ends in, but not a hyphen that was put in to break a word.
@@ -91,14 +93,26 @@ public struct LineFlow {
     public let endsInHyphen: Bool
     /// The part of its box that its words are in, without the spaces it starts and ends with. `nil` if there's nothing else on
     /// it.
-    let words: CGRect?
+    var words: CGRect?
+    /// How large its letters are, across and upright, compared to how they were set. It's only ever less, where a line has slid
+    /// aside and ran out of room.
+    var squeeze = Self.asSet
 
     let fragment: NSTextLineFragment
     /// What TextKit made the line a part of. The line draws nothing once that has gone.
     let layout: NSTextLayoutFragment
 
+    private static let asSet = CGSize(width: 1, height: 1)
+
     func draw(in context: CGContext) {
-        fragment.draw(at: CGPoint(x: rect.minX, y: baseline - fragment.glyphOrigin.y), in: context)
+        guard squeeze != Self.asSet else {
+            return fragment.draw(at: CGPoint(x: rect.minX, y: baseline - fragment.glyphOrigin.y), in: context)
+        }
+        context.saveGState()
+        context.translateBy(x: rect.minX, y: baseline)
+        context.scaleBy(x: squeeze.width, y: squeeze.height)
+        fragment.draw(at: CGPoint(x: 0, y: -fragment.glyphOrigin.y), in: context)
+        context.restoreGState()
     }
 
     /// The text without the hyphens that only say where a word can be broken, and with what a picture or a Genmoji is called in

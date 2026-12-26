@@ -13,6 +13,8 @@ struct Obstacle: Equatable {
     let bottom: CGFloat
     /// Gaps it leaves that are narrower than this are no use to text.
     let minimumTextWidth: CGFloat
+    /// Whether text is set as if it weren't there, and its lines slide out of the way afterwards.
+    let slidesLines: Bool
 
     /// Everywhere that's closed to text.
     private let closed: Silhouette
@@ -28,14 +30,15 @@ struct Obstacle: Equatable {
     init?(_ item: PageItem, over frame: PageItem, contours: ContourCache, margin: CGFloat = 0) {
         guard let runaround = item.runaround, let area = contours.area(of: item), let reach = area.reach else { return nil }
         let toFrame = item.placement.transform(to: frame.placement), page = frame.box
-        let near = runaround.isInverted ? page : page.insetBy(dx: -margin, dy: 0)
+        slidesLines = runaround.slidesLines
+        let near = runaround.isInverted ? page : page.insetBy(dx: -margin, dy: slidesLines ? -LineSlider.farthest : 0)
         // Most things are nowhere near, and their boxes are enough to tell.
         guard reach.applying(toFrame).intersects(near) else { return nil }
         let closed = Silhouette(area.closed, toFrame)
         guard let bounds = closed.bounds, (runaround.isInverted ? Silhouette(area.shape, toFrame) : closed).touches(near)
         else { return nil }
         self.closed = closed
-        behavior = runaround.isInverted ? .beside : runaround.behavior
+        behavior = runaround.isInverted || slidesLines ? .beside : runaround.behavior
         side = runaround.isInverted ? .both : runaround.side
         minimumTextWidth = runaround.minimumTextWidth
         (left, right, top) = (bounds.minX, bounds.maxX, bounds.minY)
@@ -50,7 +53,9 @@ struct Obstacle: Equatable {
     /// The box on the page that an item can matter in, or `nil` if it never matters. It's no obstacle to a text frame whose own
     /// box on the page, `margin` included, doesn't meet this one.
     static func reach(of item: PageItem, contours: ContourCache) -> CGRect? {
-        contours.area(of: item)?.reach?.applying(item.placement.toPage)
+        // Text can be turned, so what's above it may be anywhere around it.
+        let around = item.runaround?.slidesLines == true ? LineSlider.farthest : 0
+        return contours.area(of: item)?.reach?.applying(item.placement.toPage).insetBy(dx: -around, dy: -around)
     }
 
     /// The parts of `column` that a line between two heights can't use, left to right and not overlapping.
@@ -61,8 +66,12 @@ struct Obstacle: Equatable {
         }
         let spans = covered(from: minY, to: maxY, in: column)
         guard side != .both, let first = spans.first, let last = spans.last else { return spans }
-        let open = side == .largest ? roomierSides[column] ?? closed.roomierSide(in: column) : side
-        return [open == .left ? Span(first.start, measure.end) : Span(measure.start, last.end)]
+        return [openSide(in: column) == .left ? Span(first.start, measure.end) : Span(measure.start, last.end)]
+    }
+
+    /// Which side of it text goes to in a column, if it goes to one of them only.
+    func openSide(in column: CGRect) -> Runaround.Side {
+        side == .left || side == .right ? side : roomierSides[column] ?? closed.roomierSide(in: column)
     }
 
     /// The parts of a line between two heights that it covers itself, whatever it does to the text beside it.

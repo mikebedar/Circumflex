@@ -50,6 +50,8 @@ They're all in the [demo app](#the-demo), where you can take hold of anything on
   crossing itself. Trace it from the picture, draw it in code, or draw it with a finger. Text follows it at the distance you
   set, on both sides or on one.
 - **Other text, too.** Put a quote in the middle of a story, and the story comes up to every one of its lines.
+- **Lines can slide aside.** Something that moves through a text needn't make words jump from line to line. The lines can step
+  out of its way instead, each of them whole.
 - **Text fills any shape.** A circle, a letter, the outline of a whale: give a text frame a shape, and its columns are cut out of
   that.
 - **Lines break well.** Balanced lines for headlines, lines chosen for the paragraph as a whole for body text, or plain
@@ -67,7 +69,7 @@ In Xcode, choose File › Add Package Dependencies… and enter `https://github.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/mikebedar/Circumflex", from: "1.1.0"),
+    .package(url: "https://github.com/mikebedar/Circumflex", from: "1.2.0"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: ["Circumflex"]),
@@ -178,6 +180,49 @@ TextField("Quote", text: $quote, axis: .vertical)
     .background(alignment: .center) { Text(quote.isEmpty ? "Quote" : quote).hidden() }
 ```
 
+### Something that moves
+
+When something moves through a text, words jump from line to line beside it, and that's hard on the eye. With `.slideAside` the
+lines are set as if there were nothing in the way. Then each of them moves aside in one piece, and back when there's room again:
+
+<p align="center">
+  <img src="Docs/Images/poem.webp" width="100%" alt="The same poem three times, with a balloon that’s below it at first, then beside its middle, then above it. The lines near the balloon have moved to the right of it, and every line has the same words each time.">
+</p>
+
+```swift
+struct Ascent: View {
+    let poem: AttributedString
+    let balloon: UIImage
+    @State private var isAloft = false
+
+    var body: some View {
+        TextFlow(poem) {
+            TextFlowFrame()
+            Image(uiImage: balloon)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 120)
+                .textFlowsAround(outlineOf: balloon, side: .right, behavior: .slideAside)
+                .offset(x: -120, y: isAloft ? -60 : 600)
+                .animation(.easeOut(duration: 8), value: isAloft)
+        }
+        .onAppear { isAloft = true }
+    }
+}
+```
+
+Choose a `side` for anything that crosses the middle of the column. Without one, lines go to the side that has more room, and
+that's suddenly the other one then.
+
+A line never leaves its column. When there's no room left it gets smaller, down to half its size. A poem has room to spare at the
+end of its lines, and a `tailIndent` leaves some in any other text:
+
+```swift
+let style = NSMutableParagraphStyle()
+style.tailIndent = -60
+story.mergeAttributes(AttributeContainer([.paragraphStyle: style]))
+```
+
 ## A page people can edit
 
 `PageLayout` is a page as a plain value: its size, the items on it from back to front, and the stories that flow through its
@@ -271,7 +316,7 @@ page.stories.append(PageStory(id: "quote", text: quote, frames: ["quote"], wrapp
 | `shape` | `.clippingPath`, `.box`, `.contour(…)`, or the `.lines` of the text in a frame |
 | `outset` | How far text stays away: 12 points unless you say otherwise, the same all around or different on each side |
 | `side` | `.both`, `.left`, `.right`, or `.largest` for whichever has more room |
-| `behavior` | Text goes on `.beside` it, or below it (`.jumpOver`), or in the next column (`.jumpToNextColumn`) |
+| `behavior` | Text goes on `.beside` it, or below it (`.jumpOver`), or in the next column (`.jumpToNextColumn`), or its lines stay whole and slide out of the way (`.slideAside`) |
 | `isInverted` | Text runs only inside the shape |
 | `ignoresHoles` | Whether text stays out of the holes in a shape |
 | `minimumTextWidth` | Gaps narrower than this are left empty |

@@ -13,6 +13,8 @@ extension PageScript {
         /// Wrapping, columns, links and text at once, with nothing but plain boxes in the way.
         case pages
         case everything
+        /// Everything again, and lines slide aside for most of what's in front of them.
+        case sliding
 
         var testDescription: String { rawValue }
     }
@@ -43,9 +45,12 @@ private struct RandomEditor {
     }
 
     private var page: PageLayout { desk.page }
-    private var hasShapes: Bool { [.clippingPaths, .runarounds, .rightToLeft, .quotes, .everything].contains(theme) }
-    private var hasChains: Bool { [.links, .rightToLeft, .pages, .everything].contains(theme) }
-    private var hasWrapping: Bool { [.wrapping, .rightToLeft, .quotes, .pages, .everything].contains(theme) }
+    private var hasShapes: Bool { [.clippingPaths, .runarounds, .rightToLeft, .quotes, .everything, .sliding].contains(theme) }
+    private var hasChains: Bool { [.links, .rightToLeft, .pages, .everything, .sliding].contains(theme) }
+    private var hasWrapping: Bool { [.wrapping, .rightToLeft, .quotes, .pages, .everything, .sliding].contains(theme) }
+    /// What there was before lines could slide aside. Themes that are older than that go on with these, so that a seed that once
+    /// found a mistake still gives the page that had it.
+    private static let behaviors: [Runaround.Behavior] = [.beside, .jumpOver, .jumpToNextColumn]
 
     private mutating func take(_ step: [PageEdit]) {
         desk.take(step)
@@ -152,19 +157,27 @@ private struct RandomEditor {
                                              + (theme == .everything ? [.lines, .lines] : [])),
                              outset: random.chance(0.3) ? edges : Edges(random.pick([0, 5, 12, 25])),
                              side: random.pick([.both, .both] + Runaround.Side.allCases),
-                             behavior: random.pick([.beside, .beside, .beside] + Runaround.Behavior.allCases),
+                             behavior: random.pick([.beside, .beside, .beside] + Self.behaviors),
                              isInverted: random.chance(0.06), ignoresHoles: random.chance(0.6),
                              minimumTextWidth: random.pick([24, 24, 0, 60]))
+        case .sliding:
+            let shape: Runaround.Shape = random.pick([.box, .clippingPath, .clippingPath, .lines, .contour(outline()),
+                                                      .contour(.alphaChannel())])
+            return Runaround(shape,
+                             outset: random.pick([0, 5, 12, 25, Edges(top: 4, left: 16, bottom: 9, right: 2)]),
+                             side: random.pick(Runaround.Side.allCases),
+                             behavior: random.chance(0.6) ? .slideAside : random.pick(Runaround.Behavior.allCases),
+                             isInverted: random.chance(0.04), ignoresHoles: random.chance(0.6))
         case .quotes:
             return Runaround(random.pick([.lines, .lines, .lines, .lines, .lines, .box, .clippingPath]),
                              outset: random.chance(0.2) ? Edges(top: length(0...20), left: length(0...20)) : random.pick([0, 6, 14]),
                              side: random.pick([.both, .both, .both] + Runaround.Side.allCases),
-                             behavior: random.pick([.beside, .beside, .beside, .beside] + Runaround.Behavior.allCases),
+                             behavior: random.pick([.beside, .beside, .beside, .beside] + Self.behaviors),
                              isInverted: random.chance(0.04), minimumTextWidth: random.pick([24, 24, 0, 60]))
         default:
             return Runaround(.box, outset: random.pick([0, 6, 12]),
                              side: random.pick([.both, .both, .both] + Runaround.Side.allCases),
-                             behavior: random.pick([.beside, .beside, .beside, .beside] + Runaround.Behavior.allCases))
+                             behavior: random.pick([.beside, .beside, .beside, .beside] + Self.behaviors))
         }
     }
 
@@ -244,7 +257,9 @@ private struct RandomEditor {
         if theme == .rightToLeft { themes = [.columns, .links, .text] }
         if theme == .quotes { themes = [.runarounds, .wrapping, .columns, .links, .text, .text] }
         if theme == .pages { themes = [.wrapping, .columns, .links, .text] }
-        if theme == .everything { themes = [.clippingPaths, .runarounds, .wrapping, .columns, .links, .text] }
+        if theme == .everything || theme == .sliding {
+            themes = [.clippingPaths, .runarounds, .wrapping, .columns, .links, .text]
+        }
         switch random.pick(themes) {
         case .clippingPaths where isText: return nil
         case .clippingPaths:

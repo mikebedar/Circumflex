@@ -85,7 +85,11 @@ final class PageDocument {
             var next = page
             for item in items {
                 guard let last = next[item.id] else { continue }
-                next[item.id] = item.labeled(last.picture?.image.accessibilityLabel)
+                var moved = item.labeled(last.picture?.image.accessibilityLabel)
+                // What text does about it is up to the inspector, but for the shape, which can move as well.
+                moved.runaround = last.runaround
+                if let shape = item.runaround?.shape { moved.runaround?.shape = shape }
+                next[item.id] = moved
             }
             page = next
         }

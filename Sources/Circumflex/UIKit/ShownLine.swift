@@ -38,7 +38,8 @@ import UIKit
         let size = CGSize(width: (line.rect.width * density).rounded(.up) + 1 + beside * 2, height: above + below)
         let corner = CGPoint(x: start.rounded(.down) - beside, y: (line.baseline * density).rounded() - above)
         let origin = CGPoint(x: start - corner.x, y: above)
-        let hasSlid = max(abs(origin.x - self.origin.x), abs(origin.y - self.origin.y)) > 0.01
+        // Even a tiny step can take a letter to the next part of a pixel that it can start at, so only rounding errors don't count.
+        let hasSlid = max(abs(origin.x - self.origin.x), abs(origin.y - self.origin.y)) > 0.000001
         let mustDraw = !looksTheSame || density != self.density || hasSlid
         if mustDraw { (self.density, self.origin) = (density, origin) }
 
@@ -123,9 +124,11 @@ extension LineFlow {
 
     /// Whether the line looks the same as another, wherever they are.
     fileprivate func looksLike(_ other: LineFlow) -> Bool {
+        guard squeeze == other.squeeze else { return false }
         if fragment === other.fragment { return true }
+        // A column can get wider in many tiny steps, and they add up. So only rounding errors don't count here either.
         guard range.length == other.range.length, endsInHyphen == other.endsInHyphen,
-              abs(rect.width - other.rect.width) < 0.01 else { return false }
+              abs(rect.width - other.rect.width) < 0.000001 else { return false }
         return fragment.attributedString.attributedSubstring(from: fragment.characterRange)
             .isEqual(to: other.fragment.attributedString.attributedSubstring(from: other.fragment.characterRange))
     }

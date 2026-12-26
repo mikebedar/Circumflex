@@ -6,12 +6,14 @@ enum DemoPage: String, CaseIterable, Identifiable {
     // Finished pages, to look at and to take apart.
     case koi, whale, ampersand, violin, arch, moon, alice, courant
     // One thing at a time.
-    case magazine, pictures, outlines, runaround, quotes, wrapping, columns, links
+    case magazine, pictures, outlines, runaround, quotes, sliding, wrapping, columns, links
     case swiftUI = "swiftui"
     case uiKit = "uikit"
 
     static let gallery: [DemoPage] = [.koi, .whale, .ampersand, .violin, .arch, .moon, .alice, .courant]
-    static let canvasPages: [DemoPage] = [.magazine, .pictures, .outlines, .runaround, .quotes, .wrapping, .columns, .links]
+    static let canvasPages: [DemoPage] = [
+        .magazine, .pictures, .outlines, .runaround, .quotes, .sliding, .wrapping, .columns, .links,
+    ]
 
     var id: Self { self }
 
@@ -30,6 +32,7 @@ enum DemoPage: String, CaseIterable, Identifiable {
         case .outlines: "Clipping Paths"
         case .runaround: "Runaround"
         case .quotes: "Quotes"
+        case .sliding: "Sliding Lines"
         case .wrapping: "Wrapping Modes"
         case .columns: "Columns"
         case .links: "Linked Frames"
@@ -53,6 +56,7 @@ enum DemoPage: String, CaseIterable, Identifiable {
         case .outlines: "With holes, in pieces, or cut by hand"
         case .runaround: "Around boxes, shapes and pictures"
         case .quotes: "Around other text, line by line"
+        case .sliding: "Out of a balloon’s way, and back again"
         case .wrapping: "Four ways to break the same lines"
         case .columns: "One to four in a single frame"
         case .links: "One story through several frames"
@@ -76,6 +80,7 @@ enum DemoPage: String, CaseIterable, Identifiable {
         case .outlines: "scissors"
         case .runaround: "circle.dashed.rectangle"
         case .quotes: "quote.opening"
+        case .sliding: "balloon"
         case .wrapping: "text.alignleft"
         case .columns: "rectangle.split.3x1"
         case .links: "link"
@@ -100,6 +105,7 @@ enum DemoPage: String, CaseIterable, Identifiable {
         case .outlines: OutlinesPage.layout
         case .runaround: RunaroundPage.layout
         case .quotes: QuotesPage.layout
+        case .sliding: SlidingPage.layout
         case .wrapping: WrappingPage.layout
         case .columns: ColumnsPage.layout
         case .links: LinksPage.layout
@@ -124,7 +130,11 @@ enum DemoPage: String, CaseIterable, Identifiable {
 
     /// What moves on it by itself.
     var motion: PageDocument.Motion? {
-        self == .koi ? PageDocument.Motion(round: KoiPage.round, items: KoiPage.carp) : nil
+        switch self {
+        case .koi: PageDocument.Motion(round: KoiPage.round, items: KoiPage.carp)
+        case .sliding: SlidingPage.motion
+        default: nil
+        }
     }
 
     var guides: LayoutCanvasView.Guides {

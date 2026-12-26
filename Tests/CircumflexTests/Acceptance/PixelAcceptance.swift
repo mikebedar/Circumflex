@@ -68,7 +68,8 @@ struct PixelAcceptance {
                 context.clear(column.insetBy(dx: -slack, dy: -slack))
             }
             context.concatenate(frame.toPage.inverted())
-            let front = page.items[(item + 1)...].filter { $0.runaround != nil && $0.runaround?.isInverted == false }
+            // A line that slides aside and has no room left is partly behind what it does that for. The proofreader knows when.
+            let front = page.items[(item + 1)...].filter { $0.runaround?.isInverted == false && !$0.slidesLines }
             for other in front + frame.edge {
                 guard let outline = KeepOut.Outline.edge(of: other, blocks[other.id]) else { continue }
                 context.saveGState()
@@ -99,7 +100,7 @@ struct PixelAcceptance {
             page.stories[index].text = text
             page.stories[index].wrapping.hangsPunctuation = false
         }
-        let flow = PageComposer().compose(page), blocks = Proofreader().blocks(in: flow, on: page)
+        let flow = proofread(page, "\(theme) \(seed)"), blocks = Proofreader().blocks(in: flow, on: page)
         for item in page.items where flow[frame: item.id]?.lines.isEmpty == false {
             var alone = page
             alone.items.removeAll { $0.id != item.id }

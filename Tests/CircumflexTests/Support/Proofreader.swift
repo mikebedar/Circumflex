@@ -6,6 +6,9 @@ import UIKit
 ///
 /// It knows the rules of the page from the documentation. Whatever it needs it works out from the page and the text by itself,
 /// and it never asks the engine, so a mistake can't pass because it was made twice.
+///
+/// The one thing it can't know is where a line was before it slid aside. So it has the page set without whatever lines slide aside
+/// for, goes through that by the same rules as any other page, and then sees to it that every line went from there as it should.
 final class Proofreader {
     struct Problem: CustomStringConvertible {
         enum Kind: String, CaseIterable {
@@ -80,13 +83,16 @@ final class Proofreader {
             return problems
         }
         blocks = blocks(in: flow, on: page)
-        for (story, set) in zip(stories, flow.stories) {
+        let still = page.withoutSliding, isSliding = still != page
+        let rest = isSliding ? PageComposer().compose(still.following(flow)) : flow
+        for ((story, set), slid) in zip(zip(stories, rest.stories), flow.stories) {
             let frames = story.frames.filter { page[$0]?.textFrame != nil && taken.insert($0).inserted }
             guard set.frames.map(\.id) == frames else {
                 report(.wrongFrames, "story “\(story.id)” is in frames \(frames) and the flow has \(set.frames.map(\.id))")
                 continue
             }
-            read(set, of: story, on: page)
+            read(set, of: story, on: still)
+            if isSliding { checkSliding(from: set, to: slid, on: page) }
         }
         return problems
     }
@@ -113,7 +119,7 @@ final class Proofreader {
         // Text can only follow lines that have been set. So the story in a frame comes before those behind the frame.
         func waiting(for frame: Int) -> [Int] {
             let item = page.items[frame], outset = item.runaround?.outset ?? 0
-            let most = max(outset.left, outset.right, outset.top, outset.bottom) + 1
+            let most = max(outset.left, outset.right, outset.top, outset.bottom) + 1 + (item.slidesLines ? Self.farthest : 0)
             let box = CGRect(origin: .zero, size: item.frame.standardized.size).insetBy(dx: -most, dy: -most)
             return (0..<frame).filter { areas[$0].intersects(box.applying(item.toPage)) }.compactMap { owners[$0] }
         }
@@ -202,6 +208,92 @@ final class Proofreader {
         let each = max(0, (width - CGFloat(frame.columns - 1) * frame.gutter) / CGFloat(frame.columns))
         return (0..<frame.columns).map {
             CGRect(x: frame.insets.left + CGFloat($0) * (each + frame.gutter), y: frame.insets.top, width: each, height: height)
+        }
+    }
+
+    // MARK: Lines that slide aside
+
+    /// As far above and below something as lines can still move because of it. They come along within three times their height,
+    /// which counts as 34 at the most.
+    private static let farthest: CGFloat = 3 * 34
+
+    /// Goes through a story whose lines slid aside, by where they were set.
+    private func checkSliding(from set: StoryFlow, to slid: StoryFlow, on page: PageLayout) {
+        guard set.frames.map(\.id) == slid.frames.map(\.id), set.oversetRange == slid.oversetRange,
+              set.frames.flatMap(\.columns).map(\.rect) == slid.frames.flatMap(\.columns).map(\.rect) else {
+            return report(.wrongFrames, "“\(set.id)” is in other columns because of something its lines only slide aside for")
+        }
+        var columns = columns[...]
+        for (frame, after) in zip(set.frames, slid.frames) {
+            guard let index = page.items.firstIndex(where: { $0.id == frame.id }) else { continue }
+            let things = page.items[(index + 1)...].filter(\.slidesLines).map { ($0, outlines(of: $0)) }
+            let least = things.compactMap { KeepOut($0, over: page.items[index], bound: .least, outlines: $1) }
+            let most = things.compactMap { KeepOut($0, over: page.items[index], bound: .most, outlines: $1) }
+            for (lines, places) in zip(frame.columns.map(\.lines), after.columns.map(\.lines)) {
+                guard let column = columns.popFirst() else { return }
+                checkSliding(from: lines, to: places, in: column, least: least, most: most)
+            }
+        }
+    }
+
+    /// A line may go to one side and get smaller, down to half its size, and that's all. `least` and `most` are what it does that
+    /// for.
+    private func checkSliding(from lines: [LineFlow], to places: [LineFlow], in column: Column, least: [KeepOut], most: [KeepOut]) {
+        guard lines.map(\.range) == places.map(\.range), lines.map(\.text) == places.map(\.text) else {
+            return report(.wrongText, "lines in \(column.name) break elsewhere because of something they only slide aside for")
+        }
+        // One that gets smaller has those near it do the same, within two and a half times their height.
+        let tallest = lines.map(\.rect.height).max() ?? 0, reach = Self.farthest / 3 * 2.5 + Self.farthest + tallest
+        for (line, place) in zip(lines, places) {
+            guard let words = line.words, words.width > 0, let now = place.words else {
+                if line.rect != place.rect { report(.misplaced, "\(name(line)) has nothing on it and moved") }
+                continue
+            }
+            let went = "\(name(line)) slid from \(words) to \(now)", scale = now.width / words.width
+            if line.rect.minY != place.rect.minY || line.rect.height != place.rect.height { report(.unevenLine, went) }
+            if scale < 0.4999 || scale > 1.0001 || abs(place.rect.width - line.rect.width * scale) > rounding {
+                report(.tooSmall, "\(went), so it's \(scale) times as large")
+            }
+            if now.minX < min(words.minX, column.rect.minX) - rounding || now.maxX > max(words.maxX, column.rect.maxX) + rounding {
+                report(.outsideColumn, "\(went), out of \(column.name)")
+            }
+            let near = (words.minY - reach)...(words.maxY + reach)
+            if place.rect != line.rect, !most.contains(where: { !$0.area(in: near, across: column.across).isEmpty }) {
+                report(.misplaced, "\(went), and there's nothing near it")
+            }
+            // Pushed from one side, a line that's flush with the other edge of the column stays flush with it.
+            let sides = Set(most.filter { !$0.area(in: near, across: column.across).isEmpty }.map(\.runaround.side))
+            if sides == [.left] && abs(words.minX - column.rect.minX) < rounding && abs(now.minX - words.minX) > 2 * rounding
+                || sides == [.right] && abs(words.maxX - column.rect.maxX) < rounding && abs(now.maxX - words.maxX) > 2 * rounding {
+                report(.misplaced, "\(went), away from the edge of \(column.name) that it was flush with")
+            }
+            let band = (words.minY...words.maxY).inset(by: rounding)
+            func isBehind(_ spans: [ClosedRange<CGFloat>], _ words: CGRect) -> Bool {
+                spans.contains { $0.lowerBound < words.maxX - 0.3 && $0.upperBound > words.minX + 0.3 }
+            }
+            let closed = column.least.flatMap {
+                $0.blocked(band, across: column.across, head: column.rect.minY, foot: column.rect.maxY)
+            }
+            if isBehind(closed, now), !isBehind(closed, words) {
+                report(.tooClose, "\(went), which is in the way of what it was set around")
+            }
+            // At half its size a line stays where it is, even if that's behind something.
+            guard scale > 0.501 else { continue }
+            for thing in least {
+                let area = thing.area(in: band, across: column.across), side = thing.runaround.side
+                if isBehind(area, now) { report(.tooClose, "\(went), which is in the way of “\(thing.item.id)”") }
+                guard let first = area.first, let last = area.last, closed.isEmpty else { continue }
+                if side == .right && now.minX < last.upperBound - 0.3 || side == .left && now.maxX > first.lowerBound + 0.3 {
+                    report(.misplaced, "\(went), to the wrong side of “\(thing.item.id)”")
+                }
+            }
+        }
+        for ((one, other), (before, after)) in zip(zip(lines, lines.dropFirst()), zip(places, places.dropFirst()))
+        where one.rect.minY == other.rect.minY && !one.rect.insetBy(dx: rounding, dy: 0).intersects(other.rect) {
+            guard let a = before.words, let b = after.words else { continue }
+            if min(a.maxX, b.maxX) - max(a.minX, b.minX) > rounding {
+                report(.overlap, "\(name(one)) and \(name(other)) slid into each other, to \(a) and \(b)")
+            }
         }
     }
 

@@ -58,6 +58,71 @@ struct CanvasShowingTests {
         #expect(sample.screen().dataProvider?.data != CanvasSample(other).screen().dataProvider?.data)
     }
 
+    @Test("Lines that slide aside are shown as small as they are, wherever they were before",
+          arguments: [Runaround.Side.left, .right])
+    func slidingAside(side: Runaround.Side) {
+        var page = PageLayout.newspaper()
+        page["picture"]?.runaround = Runaround(.clippingPath, outset: 12, side: side, behavior: .slideAside)
+        let sample = CanvasSample(page)
+        for x in [150, 170, 130, 900] as [CGFloat] {
+            page["picture"]?.frame.origin.x = x
+            sample.canvas.page = page
+            #expect(sample.canvas.flow.stories.flatMap(\.lines).contains { $0.squeeze.width < 0.9 } == (x < 600))
+            let fresh = CanvasSample(page)
+            #expect(sample.screen().dataProvider?.data == fresh.screen().dataProvider?.data, "with the picture at \(x)")
+        }
+    }
+
+    /// On the screen a letter can only start at certain parts of a pixel. When a line is nearly back, one of its letters may
+    /// still be at the next of them, and mustn't stay there.
+    @Test("A line that was pushed aside looks as it did before once it's back, however small its last step was")
+    func backInPlace() throws {
+        var page = PageLayout(size: CGSize(width: 640, height: 200), items: [
+            .text(id: "text", frame: CGRect(x: 20, y: 20, width: 600, height: 60)),
+            .picture(id: "picture", image: .scene, frame: CGRect(x: 20, y: 150, width: 40, height: 30),
+                     runaround: Runaround(.box, outset: 0, side: .right, behavior: .slideAside)),
+        ])
+        let text = Sample.text(Sample.paragraphs(1, sentences: 1), font: UIFont(name: "Baskerville-Italic", size: 12)!)
+        page.stories = [PageStory(id: "story", text: text, frames: ["text"])]
+        let sample = CanvasSample(page), before = sample.screen().dataProvider?.data
+        /// How far the line is from its place with the picture at some height.
+        func push(_ y: CGFloat) -> CGFloat {
+            page["picture"]?.frame.origin.y = y
+            sample.canvas.page = page
+            sample.canvas.layoutIfNeeded()
+            return sample.canvas.flow[frame: "text"]?.lines.first?.words?.minX ?? -1
+        }
+        let words = try #require(sample.canvas.flow[frame: "text"]?.lines.first?.words)
+        // From any further away the picture wouldn't push it at all.
+        let edge = 20 + words.maxY + 3 * words.height
+        for missing in stride(from: 0.03, through: 0.3, by: 0.03) as StrideThrough<CGFloat> {
+            #expect(push(edge - 10) > 1)
+            let last = push(edge - missing)
+            #expect(last > 0 && last < 0.01)
+            #expect(push(150) == 0)
+            #expect(sample.screen().dataProvider?.data == before, "after it was \(last) from its place")
+        }
+    }
+
+    @Test("Justified text fills a column that gets wider, however slowly it does")
+    func slowlyWider() {
+        func page(_ width: CGFloat) -> PageLayout {
+            var page = PageLayout(size: CGSize(width: 400, height: 120), items: [
+                .text(id: "text", frame: CGRect(x: 20, y: 20, width: width, height: 80)),
+            ])
+            let text = Sample.text(Sample.paragraphs(1)) { $0.alignment = .justified }
+            page.stories = [PageStory(id: "story", text: text, frames: ["text"])]
+            return page
+        }
+        let sample = CanvasSample(page(300))
+        _ = sample.screen()
+        for step in 1...50 {
+            sample.canvas.page = page(300 + CGFloat(step) / 200)
+            sample.canvas.layoutIfNeeded()
+        }
+        #expect(sample.screen().dataProvider?.data == CanvasSample(page(300.25)).screen().dataProvider?.data)
+    }
+
     @Test("Every line lies on whole pixels of the screen, so it's as sharp as text can be",
           arguments: [0.37, 0.5, 0.83, 1, 1.6], [2, 3])
     func crisp(scale: CGFloat, pixels: CGFloat) {

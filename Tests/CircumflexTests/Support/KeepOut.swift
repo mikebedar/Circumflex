@@ -24,6 +24,9 @@ final class KeepOut {
     private let shelves: [[(piece: Piece, isFirst: Bool)]]
     private let reach: CGRect
     private let fromFrame: CGAffineTransform
+    /// The same item with the other bound.
+    private lazy var other: KeepOut? = makeOther()
+    private let makeOther: () -> KeepOut?
     private var areas: [[ClosedRange<CGFloat>]: [ClosedRange<CGFloat>]] = [:]
     private var tops: [CGFloat: CGFloat] = [:]
     private var leans: [CGFloat: CGFloat] = [:]
@@ -36,6 +39,7 @@ final class KeepOut {
         self.runaround = runaround
         self.bound = bound
         outline = bound == .least ? outlines.least : outlines.most
+        makeOther = { KeepOut(item, over: frame, bound: bound == .least ? .most : .least, outlines: outlines) }
         let toFrame = item.toPage.concatenating(frame.toPage.inverted())
         fromFrame = toFrame.inverted()
         // Turned inside out, it keeps text inside it, but only in a frame that it's over. It's certain to be if both outlines
@@ -111,10 +115,12 @@ final class KeepOut {
         guard runaround.behavior == .beside else { return [column] }
         var side = runaround.side
         if side == .largest {
-            let lean = lean(across: column, head: head, foot: foot)
-            // When there's as good as no difference, it could be either side.
-            guard abs(lean) > 1.5 else { return bound == .most ? [column] : spans }
-            side = lean > 0 ? .left : .right
+            let leans = [self, other].compactMap { $0?.lean(across: column, head: head, foot: foot) }
+            // When there's as good as no difference, or it depends on what isn't written down, it could be either side.
+            guard let low = leans.min(), let high = leans.max(), low > 1.5 || high < -1.5 else {
+                return bound == .most ? [column] : spans
+            }
+            side = low > 0 ? .left : .right
         }
         return switch side {
         case .left: [first.lowerBound...column.upperBound]
@@ -266,7 +272,9 @@ extension KeepOut {
             }
             let isInverted = runaround?.isInverted == true
             if let block {
-                let isGenerous = (bound == .most) != isInverted
+                var isGenerous = (bound == .most) != isInverted
+                // Turned inside out, one that may have nothing in it keeps text out of either everywhere or nowhere.
+                if isInverted, block.outline(isGenerous: false, box: box).isEmpty { isGenerous = bound == .most }
                 self.init(block.outline(isGenerous: isGenerous, box: box), hasHoles: true, isGenerous: isGenerous)
                 return
             }

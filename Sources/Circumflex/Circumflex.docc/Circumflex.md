@@ -7,7 +7,8 @@ Page layout for iOS: text that runs around pictures, through columns, and from o
 Text on a phone comes in rectangles. Circumflex sets it the way a page layout program does. A picture has a clipping path, which
 can be any shape at all, and text follows it at the distance you choose. Text fills as many columns as you like, carries on in the
 next frame when one is full, and its lines are broken with the whole paragraph in view. When something moves, only the lines that
-it makes a difference to are set again, so the text keeps up with a finger.
+it makes a difference to are set again, so the text keeps up with a finger. Or its lines stay as they are and slide aside
+(``Runaround/Behavior/slideAside``).
 
 There are three ways to use it:
 

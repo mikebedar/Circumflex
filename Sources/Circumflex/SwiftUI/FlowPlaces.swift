@@ -220,8 +220,10 @@ private extension CGAffineTransform {
 
 private extension LineFlow {
     func moved(by offset: CGPoint) -> LineFlow {
-        LineFlow(rect: rect.offsetBy(dx: offset.x, dy: offset.y), baseline: baseline + offset.y, range: range, text: text,
-                 endsInHyphen: endsInHyphen, words: words?.offsetBy(dx: offset.x, dy: offset.y), fragment: fragment,
-                 layout: layout)
+        var line = self
+        line.rect = rect.offsetBy(dx: offset.x, dy: offset.y)
+        line.baseline += offset.y
+        line.words = words?.offsetBy(dx: offset.x, dy: offset.y)
+        return line
     }
 }

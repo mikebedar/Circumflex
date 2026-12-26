@@ -30,6 +30,15 @@ public struct Runaround: Hashable, Sendable {
         case jumpOver
         /// It stops above it and carries on at the top of the next column.
         case jumpToNextColumn
+        /// It's set as if the shape weren't there, and then its lines slide aside, each of them whole. That's for a shape that
+        /// moves, because no line breaks anywhere else on account of it. The lines above and below come along part of the way.
+        ///
+        /// No line leaves its column. One that has no room left gets smaller, down to half its size. So leave some: lines slide
+        /// best where they're shorter than the column is wide, and a `tailIndent` in their paragraph style makes them so.
+        ///
+        /// With ``Side/both`` they go to whichever side has more room. When the shape crosses the middle of the column, that's
+        /// suddenly the other one, so choose ``Side/left`` or ``Side/right`` for a shape that does.
+        case slideAside
     }
 
     /// What text follows in a view that has text of its own, in place of a shape.
@@ -73,4 +82,7 @@ public struct Runaround: Hashable, Sendable {
         self.ignoresHoles = ignoresHoles
         self.minimumTextWidth = minimumTextWidth
     }
+
+    /// Whether text is set as if the shape weren't there, and its lines only slide out of the way of it afterwards.
+    var slidesLines: Bool { behavior == .slideAside && !isInverted }
 }

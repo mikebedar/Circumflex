@@ -76,6 +76,42 @@ struct TextFlowsAroundTests {
         }
     }
 
+    @Test("Lines slide aside for a view, and break where they would without it", arguments: [Runaround.Side.left, .right])
+    func slidingAside(side: Runaround.Side) async throws {
+        let movement = Movement(), plain = try Stage.flow { EmptyView() }.lines
+        let stage = Stage {
+            TextFlow(Sample.text(Sample.paragraphs(12))) {
+                ZStack {
+                    TextFlowFrame()
+                    Circle().fill(.red).frame(width: 160, height: 160)
+                        .textFlowsAround(Circle(), side: side, behavior: .slideAside)
+                        .offset(x: side == .right ? -240 : 240, y: movement.x)
+                }
+            }
+            .onFlowChange { movement.flow = $0 }
+            .background(.white)
+        }
+        for y in [-420, -120, -110, 40, 420] as [CGFloat] {
+            movement.x = y
+            await stage.update()
+            let lines = try #require(movement.flow?.lines), photograph = stage.photograph()
+            Render.save(photograph.image, as: "swiftui sliding \(side) \(Int(y))")
+            #expect(lines.map(\.range) == plain.map(\.range), "at \(y)")
+            #expect(lines.contains { $0.squeeze.width < 0.95 } == (abs(y) < 200), "at \(y)")
+            for y in photograph.red.indices {
+                guard let start = photograph.red[y].map(\.lowerBound).min(), let end = photograph.red[y].map(\.upperBound).max()
+                else { continue }
+                #expect(!photograph.ink[y].contains { $0.overlaps(start..<end) }, "\(y) points down")
+            }
+            // They're as small on the screen as they say, or they'd run off the end of it.
+            for line in lines {
+                let words = try #require(line.words), ink = photograph.ink[Int(line.baseline) - 8...Int(line.baseline)].joined()
+                let (start, end) = (try #require(ink.map(\.lowerBound).min()), try #require(ink.map(\.upperBound).max()))
+                #expect(abs(CGFloat(start) - words.minX) < 4 && abs(CGFloat(end) - words.maxX) < 4, "“\(line.text)” at \(y)")
+            }
+        }
+    }
+
     @Test("Text goes into the holes of a shape only if it's told it can", arguments: [true, false])
     func holes(ignored: Bool) throws {
         let flow = try flow(around: Ring(), size: 300, ignoresHoles: ignored)

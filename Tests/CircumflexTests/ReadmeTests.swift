@@ -67,6 +67,27 @@ private struct OtherEssay: View {
     }
 }
 
+/// The one with something that moves.
+private struct Ascent: View {
+    let poem: AttributedString
+    let balloon: UIImage
+    @State private var isAloft = false
+
+    var body: some View {
+        TextFlow(poem) {
+            TextFlowFrame()
+            Image(uiImage: balloon)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 120)
+                .textFlowsAround(outlineOf: balloon, side: .right, behavior: .slideAside)
+                .offset(x: -120, y: isAloft ? -60 : 600)
+                .animation(.easeOut(duration: 8), value: isAloft)
+        }
+        .onAppear { isAloft = true }
+    }
+}
+
 /// The page that people can edit.
 private struct Editor: View {
     @State private var page: PageLayout
@@ -144,6 +165,36 @@ struct ReadmeTests {
             // Letters can lean out of the room they have, on either side.
             #expect(photograph.inkedPixels(in: line.insetBy(dx: -10, dy: 0)) == 0, "There's text too near the line at \(line)")
         }
+    }
+
+    @Test("Lines slide aside for something that moves, into the room that a paragraph style leaves them")
+    func ascent() async throws {
+        var story = Self.words
+        let style = NSMutableParagraphStyle()
+        style.tailIndent = -60
+        story.mergeAttributes(AttributeContainer([.paragraphStyle: style]))
+        let stage = Stage(size: CGSize(width: 500, height: 560)) {
+            Ascent(poem: story, balloon: Self.pear).background(.white)
+        }
+        await stage.update()
+        // The pear is 160 tall, and comes to rest 60 above the middle.
+        var photograph = stage.photograph()
+        for _ in 0..<1200 {
+            let top = photograph.red.firstIndex { !$0.isEmpty } ?? 560
+            // Whatever's far above it is where it was set.
+            let above = photograph.ink[..<max(0, top - 140)]
+            #expect(above.allSatisfy { ($0.last?.upperBound ?? 0) <= 441 }, "with the pear at \(top)")
+            if top == 140 { break }
+            try await Task.sleep(for: .milliseconds(50))
+            photograph = stage.photograph()
+        }
+        let rows = photograph.red.indices.filter { !photograph.red[$0].isEmpty }
+        Render.save(photograph.image, as: "readme ascent")
+        #expect(rows.first == 140 && rows.count > 150)
+        for y in rows where !photograph.ink[y].isEmpty {
+            #expect(photograph.ink[y][0].lowerBound > photograph.red[y].map(\.upperBound).max()!, "\(y) points down")
+        }
+        #expect(photograph.ink[rows[0]...].contains { ($0.last?.upperBound ?? 0) > 450 })
     }
 
     @Test("A page is on a canvas in SwiftUI and in UIKit, and can be changed from code")

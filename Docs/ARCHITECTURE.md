@@ -92,6 +92,24 @@ Text can also follow the lines of the text in front of it (`Runaround.Shape.line
 words are in (`LineOutline`), and that takes the place of `.lines`. From there on it's an outline like any other. So a change to a
 quote that leaves its lines as long as they were doesn't touch the text around it.
 
+## Lines that slide aside
+
+When something goes through a text, breaking the lines anew at every step makes words jump from line to line, and nobody sees
+the movement for it. `Runaround.Behavior.slideAside` is for that. The page is set as if the thing weren't there. When all of that
+is done, `LineSlider` moves the lines out of its way, each of them in one piece. The planner and TextKit never hear of it. So
+nothing is typeset while the thing moves, and a page without one is set as it always was.
+
+- What's beside a line pushes it until it's clear. What's above or below pushes it as well, and less the further away it is. So a
+  thing that goes by sends a wave through the text, and no line sets off all at once.
+- A line can go as far as the edge of its column, or up to whatever it was set around. If that's not far enough it gets smaller,
+  and the lines near it do a little of the same. Its letters lose more of their width than of their height
+  (`LineFlow.squeeze`). If they only got narrower they'd soon look pinched, and if they shrank evenly the line would look like a
+  footnote.
+- When there's something on either side, what pushes to the left goes first, and what pushes to the right finds the line where
+  that left it. Added up they'd make it jump as soon as the second came near.
+
+A test follows both ends of every line while something goes by, a point at a time, and sees to it that none of them ever jumps.
+
 ## Setting only what changed
 
 A story of 3,300 words takes TextKit about ten milliseconds to typeset, on an M1 Max in the simulator, built for release.
@@ -268,6 +286,14 @@ What SwiftUI does was measured on iOS 18.0 and 27.1, and it's the same on both u
 - Text that goes on behind a frame of its own story goes around the box of that frame, because its lines can't be set first. So it
   is if each of two stories would have to be set before the other. Then it's the frame in front that counts as a box, whichever
   story comes first on the page.
+- With `.slideAside`, every line has the text it would have if the item weren't there, and goes to one side until it's clear. The
+  lines above and below come along part of the way, up to three times the height of a line from the item. A line that has too little
+  room gets smaller, down to half its size, and those within two and a half times its height do a little of the same. Lines that
+  are taller than 34 points count as 34 for that, or in large type everything would move.
+- A line that slides never leaves its column, and never gets in the way of what it was set around. If it has no room even at half
+  its size, some of it stays behind the item. If it was flush with an edge of the column it stays flush with it, unless that's
+  the side it's pushed from.
+- Text that follows lines which slide aside follows them to where they've gone.
 - An outline with nothing inside it blocks nothing. Anything in one that's too thin to be seen, less than about a fiftieth of
   a point, needn't count.
 - The shape of a text frame is an outline like any other, only that what's outside it is in the way (`PageItem.edge`). The insets
