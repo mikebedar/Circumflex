@@ -8,25 +8,36 @@ struct LineCosts {
     private let isJustified: Bool
     /// Whether lines are to be as full as each other, and not as full as they can be.
     private let isBalancing: Bool
+    /// When they are, what it adds to have punctuation in the middle of a line that could have been at the end, for each point.
+    ///
+    /// Lines are judged by how long they look, and what's at the end hardly shows. But the more there is of that, the shorter
+    /// they all look together. That says nothing about how even they are, and yet it would add this much to the sum. So a line
+    /// that has none there has to pay the same.
+    private let punctuation: CGFloat
 
     /// What it costs to put a hyphen in a word.
     let hyphen: CGFloat
     /// What it costs to have a second line in a row end in a hyphen, and any more after that.
     private let secondHyphen: CGFloat, thirdHyphen: CGFloat
 
-    /// `measure` is how wide the lines are that are to be balanced.
-    init(_ planner: LinePlanner, balancing measure: CGFloat? = nil) {
+    /// `rows` are the ones that the lines are to be balanced on, if they are, and `line` is where the first of them starts.
+    init(_ planner: LinePlanner, balancing rows: [Row]? = nil, from line: LineStart? = nil) {
         self.planner = planner
         metrics = planner.metrics
         em = metrics.em
         isJustified = metrics.isJustified
-        isBalancing = measure != nil
-        if let measure {
+        isBalancing = rows != nil
+        if let rows, let line {
+            let room = rows.lazy.flatMap(\.gaps).reduce(0) { $0 + $1.span.width }
+            let text = metrics.ends[planner.stop(after: line.offset)] - line.position
+            punctuation = 2 * max(0, 1 - text / max(1, room))
+            let measure = rows.lazy.compactMap(\.gaps.first?.measure.width).max() ?? 0
             // A hyphen is as bad as a line that's a fifth too short.
             hyphen = measure / 25
             secondHyphen = measure / 25
             thirdHyphen = measure * 10
         } else {
+            punctuation = 0
             hyphen = isJustified ? 35 : 100
             secondHyphen = 100
             thirdHyphen = Self.cost(ofLooseness: 6)
@@ -35,12 +46,11 @@ struct LineCosts {
 
     /// What a line costs that doesn't end a paragraph, and how loose it is on a scale from 0 to 3.
     func line(_ line: LineStart, to end: LineEnd, in gap: Row.Gap) -> (cost: CGFloat, looseness: Int) {
-        var empty = gap.span.width - metrics.width(of: line, to: end)
         // Punctuation at either end hardly shows, so lines are judged without it if it's how long they look that matters.
-        empty += isBalancing ? metrics.hang(atStartOf: line) : planner.hang(atStartOf: line, in: gap)
-        empty += isBalancing ? metrics.hang(atEnd: end, of: line) : planner.hang(atEnd: end, of: line, in: gap)
-        empty = max(0, min(empty, gap.span.width))
-        if isBalancing { return (cost(ofLeaving: empty, in: gap), 0) }
+        let hang = isBalancing ? metrics.hang(atStartOf: line) + metrics.hang(atEnd: end, of: line)
+            : planner.hang(atStartOf: line, in: gap) + planner.hang(atEnd: end, of: line, in: gap)
+        let empty = max(0, min(gap.span.width - metrics.width(of: line, to: end) + hang, gap.span.width))
+        if isBalancing { return (cost(ofLeaving: empty, in: gap) + punctuation * max(0, metrics.mostHang - hang), 0) }
         let alone = isSingleWord(line, to: end) ? loneWord(leaving: empty / gap.span.width, in: gap) : 0
         guard isJustified else { return (cost(ofLeaving: empty, in: gap) + alone, 0) }
         let give = metrics.give(of: line, to: end), looseness = looseness(of: empty, give: give)
@@ -82,7 +92,10 @@ struct LineCosts {
     }
 
     /// What it costs to leave a gap empty.
-    func empty(_ gap: Row.Gap) -> CGFloat { cost(ofLeaving: gap.span.width, in: gap) }
+    func empty(_ gap: Row.Gap) -> CGFloat { cost(ofLeaving: gap.span.width, in: gap) + leeway }
+
+    /// How much less a line can cost than one that starts at the same place and is longer.
+    var leeway: CGFloat { isBalancing ? punctuation * metrics.mostHang : 0 }
 
     /// What it costs to go past a row because nothing fits it, and to a lower one: as much as leaving all of the space between
     /// them empty.

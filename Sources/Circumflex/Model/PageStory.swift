@@ -18,14 +18,25 @@ public struct PageStory: Identifiable, Equatable, Sendable {
     public var frames: [PageItem.ID]
     /// How lines are broken, except in paragraphs that have a ``Foundation/NSAttributedString/Key/textWrapping`` of their own.
     public var wrapping: TextWrapping
+    /// How much smaller and how much larger than it's written the text can be, so that it fills its frames. It's set in the largest
+    /// type at which all of it fits, and `1...1` leaves it as it is.
+    ///
+    /// Everything about the text keeps its proportions. A headline stays as much larger than the rest as it is, and the space
+    /// between lines, indents, tab stops and pictures in the text get larger and smaller with the letters.
+    ///
+    /// Every word moves when the size changes. So while the text is being written, a few words at a time, its size stays the
+    /// same until something doesn't fit any more, and then it gets as much as an eighth smaller than it would have to. It's
+    /// fitted exactly again when more of the text changes, or when the frames get a good deal larger or smaller.
+    public var scaling: ClosedRange<CGFloat>
 
     private var frozen: Frozen
 
     public init(id: ID = UUID().uuidString, text: NSAttributedString, frames: [PageItem.ID],
-                wrapping: TextWrapping = .standard) {
+                wrapping: TextWrapping = .standard, scaling: ClosedRange<CGFloat> = 1...1) {
         self.id = id
         self.frames = frames
         self.wrapping = wrapping
+        self.scaling = scaling
         frozen = Frozen(text)
     }
 
@@ -54,11 +65,15 @@ struct AttachmentLook: Equatable {
     private let image: UIImage?
     private let contents: Data?
 
+    init(_ attachment: NSTextAttachment) {
+        (bounds, image, contents) = (attachment.bounds, attachment.image, attachment.contents)
+    }
+
     static func all(in text: NSAttributedString) -> [AttachmentLook] {
         var all: [AttachmentLook] = []
         text.enumerateAttribute(.attachment, in: NSRange(location: 0, length: text.length)) { value, _, _ in
             guard let attachment = value as? NSTextAttachment else { return }
-            all.append(AttachmentLook(bounds: attachment.bounds, image: attachment.image, contents: attachment.contents))
+            all.append(AttachmentLook(attachment))
         }
         return all
     }

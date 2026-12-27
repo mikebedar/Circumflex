@@ -44,6 +44,10 @@ struct LinePlanner {
     let metrics: ParagraphMetrics
     let wrapping: TextWrapping
     let strip: GalleyStrip
+    /// The break that the text is planned up to, if that isn't the end of the paragraph.
+    var end: Int?
+    /// The lowest that a line can start.
+    var lowest = CGFloat.infinity
 
     /// Where to start: at or below `y`, and not in the first `slot` free parts of a line that's exactly at `y`.
     struct Cursor: Hashable {
@@ -65,7 +69,8 @@ struct LinePlanner {
     private func plan(from start: Int, at cursor: Cursor, isSearching: Bool) -> ParagraphPlan {
         var finder = RowFinder(self, from: cursor.y), plan = ParagraphPlan(end: cursor.y, reach: cursor.y)
         var line = metrics.line(from: start), cursor = cursor
-        while line.offset < metrics.length {
+        let end = end.map { metrics.breaks[$0] } ?? metrics.length
+        while line.offset < end {
             let before = finder.looks
             var filling = LineFilling(self, from: line, at: cursor), part = filling.fill(on: &finder)
             if isSearching, part.isComplete, part.fragments.count > 1 {
@@ -77,11 +82,14 @@ struct LinePlanner {
             plan.reach = finder.reach
             guard part.isComplete, let last = part.fragments.last else { return plan }
             cursor = self.cursor(after: last.y, height: last.box.height)
-            line = metrics.line(fromBreak: metrics.stop(after: line.offset))
+            line = metrics.line(fromBreak: stop(after: line.offset))
         }
         plan.isComplete = true
         return plan
     }
+
+    /// The break that a line from an offset can't go past.
+    func stop(after offset: Int) -> Int { min(metrics.stop(after: offset), end ?? .max) }
 }
 
 /// The ways that a line can end in a gap.
@@ -169,9 +177,11 @@ extension LinePlanner {
 
     /// The ways that a line can end in a gap, or `nil` if there's no room in it for any of its text.
     func ends(of line: LineStart, in gap: Row.Gap) -> LineEnds? {
-        if wrapping.mode == .character { return characterEnd(of: line, in: gap).map(LineEnds.only) }
+        let stop = stop(after: line.offset)
+        if wrapping.mode == .character {
+            return characterEnd(of: line, in: gap).map { .only(metrics.offset(of: $0) > metrics.breaks[stop] ? .word(stop) : $0) }
+        }
         let width = width(for: line, in: gap) - Self.hair
-        let stop = metrics.stop(after: line.offset)
         let next = metrics.firstBreak(beyond: width, on: line, upTo: stop) { hang(atEnd: .word($0), of: line, in: gap) }
         if next > stop { return .only(.word(stop)) }
         let first = firstEnd(of: line)

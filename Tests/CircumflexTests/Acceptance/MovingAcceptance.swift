@@ -13,6 +13,7 @@ struct MovingAcceptance {
         (.columns, 3), (.columns, 22), (.links, 1), (.links, 17), (.text, 1), (.text, 12), (.pages, 6), (.pages, 21),
         (.rightToLeft, 2), (.rightToLeft, 37), (.quotes, 12), (.quotes, 22), (.quotes, 69), (.quotes, 145), (.everything, 15),
         (.everything, 16), (.everything, 41), (.sliding, 1), (.sliding, 2),
+        (.opening, 1), (.opening, 21), (.opening, 23), (.opening, 29), (.opening, 58), (.opening, 76),
     ]
     /// Sixty with every theme. `CIRCUMFLEX_LONG=quotes` follows only the ones with that theme, and `CIRCUMFLEX_SEEDS=61-90` some
     /// that nobody has tried yet.
@@ -54,7 +55,8 @@ struct MovingAcceptance {
         }
         return each(around, { .runaround("picture", $0) }, [
             { $0.shape = .box }, { $0.outset = 21 }, { $0.outset.left = 0 }, { $0.side = .left }, { $0.behavior = .jumpOver },
-            { $0.behavior = .slideAside }, { $0.isInverted = true }, { $0.ignoresHoles = true }, { $0.minimumTextWidth = 105 },
+            { $0.behavior = .slideAside }, { $0.behavior = .makeRoom }, { $0.isInverted = true }, { $0.ignoresHoles = true },
+            { $0.minimumTextWidth = 105 },
         ]) + each(ring, { .picture("picture", $0) }, [
             { $0.image = Artwork.pear.image }, { $0.scaling = .fill }, { $0.clippingPath = .ellipse }, { $0.clippingPath = nil },
             { $0.clippingPath = .alphaChannel(threshold: 0.9) }, { $0.clippingPath = .alphaChannel(noise: 0.3) },

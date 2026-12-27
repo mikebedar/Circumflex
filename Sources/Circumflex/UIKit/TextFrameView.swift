@@ -8,6 +8,8 @@ import UIKit
 final class TextFrameView: ItemView {
     private let text = UIView()
     private var lines: [ShownLine] = []
+    /// The words that are on their way somewhere, if the canvas animates changes.
+    private var moving: MovingText?
 
     override init(_ item: PageItem) {
         super.init(item)
@@ -21,20 +23,21 @@ final class TextFrameView: ItemView {
     }
 
     /// Draws every line again, because its colors may look different now.
-    private func redraw() { for line in lines { line.draw(with: traitCollection) } }
+    private func redraw() {
+        for line in lines { line.draw(with: traitCollection) }
+        moving?.draw(with: traitCollection)
+    }
 
     override func show(_ flow: PageFlow, reach: CGFloat, contours: ContourCache, fit: PageFit) {
         // A baseline can be a little way outside its line, so this is more than it could ever be.
         let margin = -2 * reach, isNear = fit.shows(extent.insetBy(dx: margin, dy: margin))
         let near = isNear ? fit.near.map { $0.applying(item.placement.fromPage) } : []
         let columns = isNear ? flow[frame: item.id]?.columns ?? [] : [], old = lines
-        let new = columns.flatMap { column in
-            column.lines.filter { line in
-                let ink = line.rect.insetBy(dx: margin, dy: margin)
-                return line.canBeShown && near.contains { $0.intersects(ink) }
-            }
+        let new = still(columns, of: flow, isNear: isNear).filter { line in
+            let ink = line.rect.insetBy(dx: margin, dy: margin)
+            return line.canBeShown && near.contains { $0.intersects(ink) }
         }
-        guard !new.isEmpty || !old.isEmpty else { return }
+        guard !new.isEmpty || !old.isEmpty || moving != nil else { return }
 
         // Lines are drawn in whole pixels, so the corner they're measured from has to be at a whole pixel of the screen too.
         // Otherwise every letter would be smeared over its neighbors.
@@ -58,6 +61,31 @@ final class TextFrameView: ItemView {
         }
         let kept = Set(lines.map(ObjectIdentifier.init))
         for line in old where !kept.contains(ObjectIdentifier(line)) { line.remove() }
+        moving?.show(near: near, fit: fit, traits: traitCollection, in: text.layer, isWaiting: canvas?.textTime != nil)
+    }
+
+    /// The lines that are shown as they are. That's all of them, unless changes are animated.
+    private func still(_ columns: [ColumnFlow], of flow: PageFlow, isNear: Bool) -> [LineFlow] {
+        guard let canvas,
+              let style = WordMotion.Style(canvas.animatesChanges, onlyFades: UIAccessibility.isReduceMotionEnabled) else {
+            forgetChanges()
+            return columns.flatMap(\.lines)
+        }
+        let moving = moving ?? MovingText()
+        self.moving = moving
+        moving.onEnd = { [weak canvas] in canvas?.setNeedsLayout() }
+        guard isNear else {
+            moving.forget()
+            return []
+        }
+        let text = flow.stories.first { $0.frames.contains { $0.id == item.id } }?.text ?? NSAttributedString()
+        return moving.follow(columns.map(\.lines), of: text, at: canvas.textTime ?? CACurrentMediaTime(), style)
+    }
+
+    /// Has the text that's shown next be there at once.
+    func forgetChanges() {
+        moving?.forget()
+        moving = nil
     }
 
     override var accessibilityLabel: String? {

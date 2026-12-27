@@ -6,14 +6,16 @@ enum DemoPage: String, CaseIterable, Identifiable {
     // Finished pages, to look at and to take apart.
     case koi, whale, ampersand, violin, arch, moon, alice, courant
     // One thing at a time.
-    case magazine, pictures, outlines, runaround, quotes, sliding, wrapping, columns, links
+    case magazine, pictures, outlines, runaround, quotes, sliding, room, wrapping, columns, links
     case swiftUI = "swiftui"
+    case changes, scaling, words
     case uiKit = "uikit"
 
     static let gallery: [DemoPage] = [.koi, .whale, .ampersand, .violin, .arch, .moon, .alice, .courant]
     static let canvasPages: [DemoPage] = [
-        .magazine, .pictures, .outlines, .runaround, .quotes, .sliding, .wrapping, .columns, .links,
+        .magazine, .pictures, .outlines, .runaround, .quotes, .sliding, .room, .wrapping, .columns, .links,
     ]
+    static let flows: [DemoPage] = [.swiftUI, .changes, .scaling, .words]
 
     var id: Self { self }
 
@@ -33,10 +35,14 @@ enum DemoPage: String, CaseIterable, Identifiable {
         case .runaround: "Runaround"
         case .quotes: "Quotes"
         case .sliding: "Sliding Lines"
+        case .room: "Making Room"
         case .wrapping: "Wrapping Modes"
         case .columns: "Columns"
         case .links: "Linked Frames"
         case .swiftUI: "SwiftUI Layout"
+        case .changes: "Word by Word"
+        case .scaling: "Count the Ways"
+        case .words: "Read Aloud"
         case .uiKit: "View Controller"
         }
     }
@@ -57,10 +63,14 @@ enum DemoPage: String, CaseIterable, Identifiable {
         case .runaround: "Around boxes, shapes and pictures"
         case .quotes: "Around other text, line by line"
         case .sliding: "Out of a balloon’s way, and back again"
+        case .room: "Text that opens, and closes again"
         case .wrapping: "Four ways to break the same lines"
         case .columns: "One to four in a single frame"
         case .links: "One story through several frames"
         case .swiftUI: "Text that flows through stacks"
+        case .changes: "A telegram comes in, and nothing jumps"
+        case .scaling: "Type that always fills its heart"
+        case .words: "Every word lights up as it’s said"
         case .uiKit: "LayoutCanvasView without SwiftUI"
         }
     }
@@ -81,10 +91,14 @@ enum DemoPage: String, CaseIterable, Identifiable {
         case .runaround: "circle.dashed.rectangle"
         case .quotes: "quote.opening"
         case .sliding: "balloon"
+        case .room: "eyeglasses"
         case .wrapping: "text.alignleft"
         case .columns: "rectangle.split.3x1"
         case .links: "link"
         case .swiftUI: "swift"
+        case .changes: "cable.connector"
+        case .scaling: "heart"
+        case .words: "moon.stars"
         case .uiKit: "square.on.square"
         }
     }
@@ -106,10 +120,11 @@ enum DemoPage: String, CaseIterable, Identifiable {
         case .runaround: RunaroundPage.layout
         case .quotes: QuotesPage.layout
         case .sliding: SlidingPage.layout
+        case .room: RoomPage.layout
         case .wrapping: WrappingPage.layout
         case .columns: ColumnsPage.layout
         case .links: LinksPage.layout
-        case .swiftUI, .uiKit: nil
+        case .swiftUI, .changes, .scaling, .words, .uiKit: nil
         }
     }
 
@@ -136,6 +151,9 @@ enum DemoPage: String, CaseIterable, Identifiable {
         default: nil
         }
     }
+
+    /// Whether words travel to their new places when something on it changes.
+    var animatesChanges: Bool { self == .room }
 
     var guides: LayoutCanvasView.Guides {
         switch self {

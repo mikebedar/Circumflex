@@ -63,6 +63,9 @@ What counts, apart from how loose or how short each line is:
 - In justified text, a word with a whole line to itself looks like the end of a paragraph, so that's avoided at any cost. Beside
   a picture it's worth a few loose lines to avoid it. In ragged text it only shows if the word is short.
 - A single word on the last line is worse the shorter it is.
+- Lines that are balanced go by how long they look, and punctuation at the end of one hardly shows. By itself that would speak
+  against ending a line with a comma, because then it looks shorter than one without. But nowhere does a headline break better.
+  So a line that ends in a word costs as much more as the comma would have.
 - Passing over a row that the text had room for leaves a hole. So the foot of a column isn't left empty to put a line with a
   tall word or picture on it at the head of the next.
 - A hyphen costs something, two in a row cost more, and three are hardly ever worth it.
@@ -92,7 +95,18 @@ Text can also follow the lines of the text in front of it (`Runaround.Shape.line
 words are in (`LineOutline`), and that takes the place of `.lines`. From there on it's an outline like any other. So a change to a
 quote that leaves its lines as long as they were doesn't touch the text around it.
 
-## Lines that slide aside
+## What goes around the layout
+
+There are things text can do that have little to do with how it's laid out, and the code that breaks lines and sets them knows
+nothing of those. Each has files of its own, goes around the rest, and isn't there at all unless somebody asks for it:
+
+    TypeFitter ──► RoomMaker ──► StoryComposer ──► LineSlider ──► WordMotion
+    how large      opens the     everything        moves lines    how words get
+    the type is    text          above             aside          to their place
+
+A story that wants none of it goes straight through, and comes out as its `StoryComposer` has set it.
+
+### Lines that slide aside
 
 When something goes through a text, breaking the lines anew at every step makes words jump from line to line, and nobody sees
 the movement for it. `Runaround.Behavior.slideAside` is for that. The page is set as if the thing weren't there. When all of that
@@ -109,6 +123,53 @@ nothing is typeset while the thing moves, and a page without one is set as it al
   that left it. Added up they'd make it jump as soon as the second came near.
 
 A test follows both ends of every line while something goes by, a point at a time, and sees to it that none of them ever jumps.
+
+### Text that opens
+
+With `.makeRoom` a text opens for something that comes up in the middle of it, and nothing above or below that changes. Here,
+too, the page is first set as if the thing weren't there. Then `RoomMaker` goes through the lines once more from the top, and
+puts each right below the one before it, just as it was. Where the thing is in the way, the next words are planned for the room
+beside it, as any others would be. Below it the lines go on as they were.
+
+- For that, the words beside it have to end where one of the lines ended. So they hardly ever fill all of the room, and there'd
+  be a gap under the last of them. Instead, all the lines there are made shorter by the same amount, until they just reach the
+  foot of the thing (`GalleyStrip.Column.slack`). They're shorter at their ragged ends, where it doesn't show. Justified lines
+  have none, so those keep further away from the thing.
+- If a line can't be as it was, because it's in a column of another width by now or beside something else, the rest of its
+  paragraph is planned as if it had never been set.
+
+On random pages, a test compares every line above and below with what it was.
+
+### Type that fills its frames
+
+`TypeFitter` sets a story in one size after another, until it knows the largest that all of it fits in. The sizes are one and a
+half percent apart, which nobody can see. From one moment to the next it's mostly the same size again, and then two layouts are
+enough: one in that size, and one in the next, which has to be too large. Every size that was tried lately has a composer of its
+own, so neither of them does more than it would for a text that has only one size.
+
+Every word moves when the size changes. So while a text is being written, a few words at a time, it stays the same until
+something doesn't fit any more. Then the text gets about an eighth smaller than it would have to, which is enough for a while.
+That's over when more of it changes at once, or when its frames are a twelfth larger or smaller than they were when it last
+changed. From then on the type goes along with them step by step. So how large it is depends on what was there before, and nothing
+else about a layout does.
+
+### Words on their way
+
+`animatesChanges` lays nothing out. The text is where it belongs at once, and only what there is to see of it takes its time
+(`WordMotion`). A word that's somewhere else now travels there, one that's new fades in, and one that's gone fades out. Which is
+which follows from how the old text and the new one begin and end alike (`TextEdit`).
+
+- When something moves through a text there's one change right after another, and lines that travel would always be late. So a
+  line that still has the same words, and hasn't gone far, just goes along with what pushes it.
+- In justified text, letters are further apart on one line than on the next. If a word would have to be stretched by more than
+  four percent, its letters travel one by one.
+- Only what's moving is drawn again. In a `TextFlow`, the lines at rest have a canvas of their own (`LivelyText`). On a
+  `LayoutCanvasView`, whatever travels is a layer that's drawn once and then moved (`MovingText`).
+
+For this, and for the words that an app draws itself, it has to be known where every letter is. TextKit only says where a caret
+goes, and in text that runs both ways that isn't where a word starts or ends. So `WordFinder` has Core Text set the line once
+more, from the same text and to the same width, and goes by that. What's drawn is still TextKit's line, cut off at the edges of
+the word.
 
 ## Setting only what changed
 
@@ -134,7 +195,7 @@ lines are filled, and four or five in the modes that search. Typing a letter tak
 two and a half.
 
 The rule that keeps this honest is a test: after any series of changes, the result must be identical to setting the page
-from scratch.
+from scratch. (Type that fills its frames is the exception, while somebody is writing it.)
 
 ## Drawing only what's near
 
@@ -294,6 +355,17 @@ What SwiftUI does was measured on iOS 18.0 and 27.1, and it's the same on both u
   its size, some of it stays behind the item. If it was flush with an edge of the column it stays flush with it, unless that's
   the side it's pushed from.
 - Text that follows lines which slide aside follows them to where they've gone.
+- With `.makeRoom`, every line that isn't beside the item has the words it would have if the item weren't there. What's beside
+  it is all on one side, the one with more room unless the runaround says which, and it's the words of as many whole lines as
+  there's room for. If not even those of one line fit, nothing goes there. Beside something that's no taller than a line that
+  would leave a gap in the text, so the rest of the paragraph is set around it, if there's room for half a line at least.
+- A paragraph that ends beside such an item isn't stretched to fill the room, and neither is the next one, if it starts there.
+- What text opens for makes no difference in the columns next to it, and the punctuation at their edges may hang into its
+  outset.
+- A story with a `scaling` is set in the largest type that all of it fits in, or in the smallest if it fits in none. Everything
+  in it that has a size goes along: line heights, indents, tab stops, the space between letters, shadows and pictures.
+- A word is what's between two spaces, with its punctuation. A no-break space holds two together. In scripts that have no spaces
+  between words, it's as much as stays together when a line breaks. A word that's broken at the end of a line is still one.
 - An outline with nothing inside it blocks nothing. Anything in one that's too thin to be seen, less than about a fiftieth of
   a point, needn't count.
 - The shape of a text frame is an outline like any other, only that what's outside it is in the way (`PageItem.edge`). The insets

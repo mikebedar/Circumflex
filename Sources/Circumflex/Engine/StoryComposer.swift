@@ -7,10 +7,10 @@ import UIKit
 final class StoryComposer {
     private var story: PageStory?
     private var frames: [FlowFrame] = []
-    private var strip = GalleyStrip(frames: [])
-    private var paragraphs: [Paragraph] = []
+    private(set) var strip = GalleyStrip(frames: [])
+    private(set) var paragraphs: [Paragraph] = []
     /// Whether columns are filled from the right.
-    private var isRightToLeft = false
+    private(set) var isRightToLeft = false
     private var flow: StoryFlow?
 
     func compose(_ story: PageStory, in frames: [FlowFrame]) -> StoryFlow {
@@ -21,7 +21,7 @@ final class StoryComposer {
         self.story = story
         self.frames = frames
         setParagraphs(changes: changes)
-        let flow = gather()
+        let flow = flow(of: paragraphs)
         self.flow = flow
         return flow
     }
@@ -58,10 +58,7 @@ final class StoryComposer {
         var head: CGFloat = 0, hasRoom = true, previous: Paragraph?
         for paragraph in paragraphs {
             guard hasRoom else { paragraph.leaveOut(); continue }
-            if let previous, let end = previous.plan?.end {
-                let space = previous.style.lineSpacing + previous.style.paragraphSpacing + paragraph.style.paragraphSpacingBefore
-                head = strip.y(end, movedBy: space)
-            }
+            if let previous, let end = previous.plan?.end { head = strip.y(end, movedBy: paragraph.space(after: previous)) }
             paragraph.plan(from: head, on: strip, changes: changes)
             if paragraph.lines == nil { Typesetter.set(paragraph, on: strip) }
             hasRoom = paragraph.plan?.isComplete ?? false
@@ -69,8 +66,8 @@ final class StoryComposer {
         }
     }
 
-    /// Sorts the lines into columns and frames.
-    private func gather() -> StoryFlow {
+    /// Sorts the lines of the story's paragraphs into columns and frames.
+    func flow(of paragraphs: [Paragraph]) -> StoryFlow {
         var columns: [[LineFlow]] = Array(repeating: [], count: strip.columns.count), end = 0
         for paragraph in paragraphs {
             guard let plan = paragraph.plan, let lines = paragraph.lines else { break }

@@ -4,6 +4,8 @@ import UIKit
 extension PageItem {
     /// Whether the lines behind it slide aside for it, and are set as if it weren't there.
     var slidesLines: Bool { runaround?.behavior == .slideAside && runaround?.isInverted == false }
+    /// Whether the text behind it is set as if it weren't there, and is then opened for it.
+    var opensText: Bool { runaround?.behavior == .makeRoom && runaround?.isInverted == false }
 }
 
 extension PageLayout {
@@ -11,6 +13,13 @@ extension PageLayout {
     var withoutSliding: PageLayout {
         var page = self
         for index in page.items.indices where page.items[index].slidesLines { page.items[index].runaround = nil }
+        return page
+    }
+
+    /// The page without anything that text opens for being in the way of it.
+    var withoutOpenings: PageLayout {
+        var page = self
+        for index in page.items.indices where page.items[index].opensText { page.items[index].runaround = nil }
         return page
     }
 

@@ -30,15 +30,37 @@ public struct StoryFlow: Identifiable {
     public let frames: [FrameFlow]
     /// The part of the text that there was no room for, or `nil` if it all fits.
     public let oversetRange: NSRange?
-    /// The text that was set.
+    /// The text that was set, as it's written.
     let text: NSAttributedString
 
     public var isOverset: Bool { oversetRange != nil }
     /// The text that there was no room for, to go on with somewhere else, or `nil` if it all fits. It's part of the text that was
-    /// set, which may not be what the story says by the time you hear of it.
-    public var oversetText: NSAttributedString? { oversetRange.map(text.attributedSubstring) }
+    /// set, which may not be what the story says by the time you hear of it. If it starts in the middle of a paragraph, its first
+    /// line isn't indented like the first line of one, and it runs the same way as the rest of that paragraph.
+    public var oversetText: NSAttributedString? { oversetRange.map(text.continued) }
     /// The story's lines in reading order.
     public var lines: [LineFlow] { frames.flatMap(\.lines) }
+}
+
+private extension NSAttributedString {
+    /// A part of it that goes on from what's before. A paragraph that starts before that looks as it would if it were still whole.
+    func continued(in range: NSRange) -> NSAttributedString {
+        let part = attributedSubstring(from: range), string = string as NSString
+        let paragraph = string.paragraphRange(for: NSRange(location: range.location, length: 0))
+        guard paragraph.location < range.location else { return part }
+        let style = attribute(.paragraphStyle, at: paragraph.location, effectiveRange: nil) as? NSParagraphStyle ?? .default
+        let rest = NSRange(location: range.location, length: min(paragraph.upperBound, range.upperBound) - range.location)
+        // Which way a paragraph runs is up to its first words, unless its style says so.
+        let isRightToLeft = ParagraphMetrics.isRightToLeft(string.substring(with: paragraph), style: style)
+        let isTurned = ParagraphMetrics.isRightToLeft(string.substring(with: rest), style: style) != isRightToLeft
+        guard isTurned || style.firstLineHeadIndent != style.headIndent,
+              let next = style.mutableCopy() as? NSMutableParagraphStyle else { return part }
+        next.firstLineHeadIndent = style.headIndent
+        if isTurned { next.baseWritingDirection = isRightToLeft ? .rightToLeft : .leftToRight }
+        let continued = NSMutableAttributedString(attributedString: part)
+        continued.addAttribute(.paragraphStyle, value: next, range: NSRange(location: 0, length: rest.length))
+        return continued
+    }
 }
 
 /// The text in one frame. Everything is in the frame's own coordinates, with the origin at its top left.
@@ -124,7 +146,7 @@ public struct LineFlow {
         for offset in (0..<spoken.length).reversed() where Unicode.Scalar(spoken.character(at: offset)).map(isSilent) ?? false {
             let place = fragment.characterRange.location + offset
             let attributes = fragment.attributedString.attributes(at: place, effectiveRange: nil)
-            let picture = (attributes[.attachment] as? FittedPicture)?.original ?? attributes[.attachment] as? NSTextAttachment
+            let picture = (attributes[.attachment] as? NSTextAttachment)?.asMade
             let genmoji = attributes[.adaptiveImageGlyph] as? NSAdaptiveImageGlyph
             let name = picture?.accessibilityLabel ?? picture?.image?.accessibilityLabel ?? genmoji?.contentDescription
             spoken.replaceCharacters(in: NSRange(location: offset, length: 1), with: name ?? "")

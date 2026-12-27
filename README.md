@@ -50,8 +50,12 @@ They're all in the [demo app](#the-demo), where you can take hold of anything on
   crossing itself. Trace it from the picture, draw it in code, or draw it with a finger. Text follows it at the distance you
   set, on both sides or on one.
 - **Other text, too.** Put a quote in the middle of a story, and the story comes up to every one of its lines.
-- **Lines can slide aside.** Something that moves through a text needn't make words jump from line to line. The lines can step
-  out of its way instead, each of them whole.
+- **Things can move through the text.** Words needn't jump from line to line then. The lines can step aside, each of them whole,
+  or the text opens for what's coming and closes again behind it.
+- **Changes are easy on the eye.** Text that comes a few words at a time fades in, and words that have to go somewhere else
+  travel there.
+- **Type fills its frame.** Have it as large as a frame or a shape allows, however much there is to say.
+- **The words are yours to draw.** Light them up as they're read out loud, or mark the ones that someone is looking for.
 - **Text fills any shape.** A circle, a letter, the outline of a whale: give a text frame a shape, and its columns are cut out of
   that.
 - **Lines break well.** Balanced lines for headlines, lines chosen for the paragraph as a whole for body text, or plain
@@ -63,13 +67,32 @@ They're all in the [demo app](#the-demo), where you can take hold of anything on
 - **Everything stays live.** Drag, resize or turn a picture or a frame and the text is set again as you go. Only what the
   change affects is set, so it keeps up with a finger.
 
+None of it is in the way of plain text in a column. That's `TextFlow(story) { TextFlowFrame() }`, and everything else is something
+you ask for.
+
+## Cookbook
+
+The [cookbook](Docs/Cookbook.md) has forty recipes. Each has a picture and the few lines of code that drew it, and between them
+they have every option there is.
+
+<p align="center">
+  <a href="Docs/Cookbook.md#run-text-around-a-picture"><img src="Docs/Images/Cookbook/picture.webp" width="32.4%" alt="A pear between two columns of text, whose lines follow its outline on both sides"></a>
+  <a href="Docs/Cookbook.md#let-text-go-on-in-another-frame"><img src="Docs/Images/Cookbook/frames.webp" width="32.4%" alt="A narrow column of text beside a picture with hills, and the text goes on in two columns below that"></a>
+  <a href="Docs/Cookbook.md#put-a-picture-in-a-corner-with-a-caption"><img src="Docs/Images/Cookbook/figure.webp" width="32.4%" alt="A picture with hills in the upper right corner of a text, and a line in italics under it"></a>
+</p>
+<p align="center">
+  <a href="Docs/Cookbook.md#cut-pictures-out"><img src="Docs/Images/Cookbook/cut-outs.webp" width="32.4%" alt="Two columns of text around four pictures: one in its rectangle, one cut out as an ellipse, a pear along its outline, and one as a star"></a>
+  <a href="Docs/Cookbook.md#turn-things"><img src="Docs/Images/Cookbook/turned.webp" width="32.4%" alt="A quote in red italics that rises to the right, across two columns of text that come up to its lines"></a>
+  <a href="Docs/Cookbook.md#put-text-on-a-picture"><img src="Docs/Images/Cookbook/cover.webp" width="32.4%" alt="A headline in the sky of a picture with hills and a large sun"></a>
+</p>
+
 ## Installation
 
 In Xcode, choose File › Add Package Dependencies… and enter `https://github.com/mikebedar/Circumflex`. Or add it to a package:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/mikebedar/Circumflex", from: "1.2.0"),
+    .package(url: "https://github.com/mikebedar/Circumflex", from: "1.3.0"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: ["Circumflex"]),
@@ -223,6 +246,79 @@ style.tailIndent = -60
 story.mergeAttributes(AttributeContainer([.paragraphStyle: style]))
 ```
 
+### Text that makes room
+
+When a picture or a card comes up in the middle of a text, everything after it would be set again. With `.makeRoom` the text just
+opens for it, and closes when it's gone. No line above or below it changes:
+
+<p align="center">
+  <img src="Docs/Images/Cookbook/opening.webp" width="100%" alt="The same text twice. On the right it has opened for a picture, and the lines below that are the same as before, only lower.">
+</p>
+
+```swift
+TextFlow(story) {
+    TextFlowFrame()
+    Image(uiImage: hills)
+        .resizable()
+        .scaledToFill()
+        .frame(height: isOpen ? 110 : 0)
+        .clipped()
+        .textFlowsAround(outset: isOpen ? 12 : 0, behavior: .makeRoom)
+}
+.animation(.smooth, value: isOpen)
+```
+
+If there's room beside it, the words that were at its height go there. They all go to the same side, so that they read on without
+a jump, and that looks best around something near the edge of a wide column.
+
+### Text that changes
+
+Words that come one after another, or a layout that changes, needn't make a text jump. Words that are new can fade in, words that
+end up somewhere else can travel there, and those that are gone can fade out:
+
+<p align="center">
+  <img src="Docs/Images/Cookbook/answer.webp" width="100%" alt="The same three sentences three times. The last two are hardly there at first, then gray, then as black as the first one.">
+</p>
+
+```swift
+TextFlow(answer) { TextFlowFrame() }
+    .animatesChanges()
+```
+
+### Type that fills its frame
+
+The size of the type can go by how much there is to say, so that it fills its frame. Here it's anything from half as large as
+it's written to three times as large. Everything about the text keeps its proportions:
+
+<p align="center">
+  <img src="Docs/Images/Cookbook/recap.webp" width="100%" alt="Three red discs with white text in them: five words in very large type, two sentences in smaller type, and a whole paragraph in small type.">
+</p>
+
+```swift
+TextFlow(recap) { TextFlowFrame(shape: Circle()) }
+    .scalesText(0.5...3)
+```
+
+While the text is being written, a few words at a time, its size stays the same until something doesn't fit any more. Then it gets
+a little smaller than it would have to, so that it can stay that way for a while.
+
+### Words that you draw
+
+Your app can draw the words itself, one after another. They stay where they are whatever you make of them, and VoiceOver reads
+them as it would have:
+
+<p align="center">
+  <img src="Docs/Images/Cookbook/read-aloud.webp" width="100%" alt="A poem in two columns. The words up to the middle of the third line are black, and all the others are gray.">
+</p>
+
+```swift
+TextFlow(poem) { TextFlowFrame(columns: 2) }
+    .drawsWords { word, context in
+        context.opacity = word.index < spoken ? 1 : 0.3
+        word.draw(in: &context)
+    }
+```
+
 ## A page people can edit
 
 `PageLayout` is a page as a plain value: its size, the items on it from back to front, and the stories that flow through its
@@ -285,6 +381,10 @@ page[story: "body"]?.wrapping = TextWrapping(.optimal, hyphenates: true, hangsPu
 What people do to the page can be undone, through the undo manager that's there for the view. To show another page in the same
 canvas call `open(_:)`, or in SwiftUI give the canvas another `id(_:)`. Then undo doesn't reach back into the last one.
 
+A page can do what a flow can. Its items have the same runarounds, a story whose type fills its frames has a `scaling`, and words
+fade in and travel if you ask the canvas for it: `.animatesChanges()` in SwiftUI, and `canvas.animatesChanges = .smooth` in UIKit.
+Drawing the words yourself is the one thing that's only for flows.
+
 ## Pictures and what text does about them
 
 Text gives way to items in front of it. Put a picture behind a frame, or set its `runaround` to `nil`, and text runs straight
@@ -316,7 +416,7 @@ page.stories.append(PageStory(id: "quote", text: quote, frames: ["quote"], wrapp
 | `shape` | `.clippingPath`, `.box`, `.contour(…)`, or the `.lines` of the text in a frame |
 | `outset` | How far text stays away: 12 points unless you say otherwise, the same all around or different on each side |
 | `side` | `.both`, `.left`, `.right`, or `.largest` for whichever has more room |
-| `behavior` | Text goes on `.beside` it, or below it (`.jumpOver`), or in the next column (`.jumpToNextColumn`), or its lines stay whole and slide out of the way (`.slideAside`) |
+| `behavior` | Text goes on `.beside` it, or below it (`.jumpOver`), or in the next column (`.jumpToNextColumn`), or its lines stay whole and slide out of the way (`.slideAside`), or it opens for it (`.makeRoom`) |
 | `isInverted` | Text runs only inside the shape |
 | `ignoresHoles` | Whether text stays out of the holes in a shape |
 | `minimumTextWidth` | Gaps narrower than this are left empty |
@@ -359,15 +459,15 @@ let pdf = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: page.size)).
 }
 
 let flow = composer.compose(page)
-flow[frame: "left"]?.lines       // its lines, with their text and where each one is
-flow[story: "body"]?.isOverset   // whether some of it didn't fit
-flow[story: "body"]?.oversetText // what didn't fit
+let lines = flow[frame: "left"]?.lines          // with their text, and where each one is
+let isOverset = flow[story: "body"]?.isOverset  // whether some of it didn't fit
+let rest = flow[story: "body"]?.oversetText     // what didn't fit
 ```
 
-A story doesn't go on from one `PageLayout` to another by itself. You can give what didn't fit to a story on the next one. Or
-make the whole document one tall page, with the sheets one under another, and text can move between them as people edit it. To
-print a page like that, draw it once for every sheet, each time from a sheet further down. Only what's on that sheet goes into
-the PDF:
+A story doesn't go on from one `PageLayout` to another by itself. You can give what didn't fit to a story on the next one, and
+the cookbook [shows how](Docs/Cookbook.md#continue-on-another-page). Or make the whole document one tall page, with the sheets
+one under another, and text can move between them as people edit it. To print a page like that, draw it once for every sheet,
+each time from a sheet further down. Only what's on that sheet goes into the PDF:
 
 ```swift
 let pdf = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: sheet)).pdfData {
@@ -401,7 +501,8 @@ too, from Photos or by dropping them on it. To run it on a device, choose your t
 ## Working on it
 
 `Scripts/test.sh` runs the tests in a simulator, or some of them if you name their suites. Set `CIRCUMFLEX_PROOFS` to a folder to
-have the pages they set saved there as pictures, and `CIRCUMFLEX_LONG=1` to try thousands more random pages.
+have the pages they set saved there as pictures, and `CIRCUMFLEX_LONG=1` to try thousands more random pages. They also draw the
+pictures in the cookbook, and tell you when one of them has changed. Then `Scripts/cookbook.sh` puts the new one there.
 [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md) explains how it works and what TextKit really does.
 
 ## License

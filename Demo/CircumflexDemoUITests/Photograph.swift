@@ -11,15 +11,18 @@ struct Photograph {
     ///
     /// They're of the whole screen. In one of the app alone, everything is in the wrong place if the iPad lies on its side.
     static func take() -> Photograph {
-        var last = Photograph(XCUIScreen.main.screenshot().image)
+        var last = now()
         for _ in 0..<20 {
-            let next = Photograph(XCUIScreen.main.screenshot().image)
+            let next = now()
             if next.pixels == last.pixels { return next }
             last = next
         }
         XCTFail("The screen never came to rest")
         return last
     }
+
+    /// Takes one of what there is to see right now.
+    static func now() -> Photograph { Photograph(XCUIScreen.main.screenshot().image) }
 
     private init(_ image: UIImage) {
         let width = Int(image.size.width * image.scale), height = Int(image.size.height * image.scale)
@@ -69,6 +72,25 @@ struct Photograph {
             for x in part.columns where counts(x, y) { box = box.union(CGRect(x: x, y: y, width: 1, height: 1)) }
         }
         return box.isNull ? nil : box.applying(CGAffineTransform(scaleX: 1 / scale, y: 1 / scale))
+    }
+
+    /// From where to where the ink reaches in each line of text in part of the screen, from the top down. There has to be some
+    /// paper between the lines.
+    func lines(in part: CGRect) -> [ClosedRange<CGFloat>] {
+        let part = inPixels(part)
+        var lines: [ClosedRange<CGFloat>] = [], isInLine = false
+        for y in part.rows {
+            let ink = part.columns.filter { kind($0, y) == .ink }
+            defer { isInLine = !ink.isEmpty }
+            guard let first = ink.first, let last = ink.last else { continue }
+            let start = CGFloat(first) / scale, end = CGFloat(last + 1) / scale
+            if isInLine, let line = lines.popLast() {
+                lines.append(min(line.lowerBound, start)...max(line.upperBound, end))
+            } else {
+                lines.append(start...end)
+            }
+        }
+        return lines
     }
 
     /// How much there is of something in part of the screen, in square points. Text that has only moved comes to as much ink as

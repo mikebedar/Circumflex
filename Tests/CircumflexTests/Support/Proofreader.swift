@@ -7,8 +7,9 @@ import UIKit
 /// It knows the rules of the page from the documentation. Whatever it needs it works out from the page and the text by itself,
 /// and it never asks the engine, so a mistake can't pass because it was made twice.
 ///
-/// The one thing it can't know is where a line was before it slid aside. So it has the page set without whatever lines slide aside
-/// for, goes through that by the same rules as any other page, and then sees to it that every line went from there as it should.
+/// What it can't know is where a line was before it slid aside, or before the text was opened for something. So it has the page set
+/// without whatever that was for, goes through that by the same rules as any other page, and then sees to it that every line went
+/// from there as it should.
 final class Proofreader {
     struct Problem: CustomStringConvertible {
         enum Kind: String, CaseIterable {
@@ -40,6 +41,8 @@ final class Proofreader {
             case stretchedWord
             /// Text left over though there's room for it.
             case overset
+            /// Lines that aren't as they were, though the text was only opened somewhere else.
+            case setAgain
         }
 
         let kind: Kind
@@ -52,6 +55,13 @@ final class Proofreader {
         let rect: CGRect
         let least: [KeepOut]
         let most: [KeepOut]
+        /// From where to where there's something that its text opens for.
+        let openings: [ClosedRange<CGFloat>]
+
+        init(name: String, rect: CGRect, least: [KeepOut], most: [KeepOut]) {
+            (self.name, self.rect, self.least, self.most) = (name, rect, least, most)
+            openings = most.filter(\.item.opensText).compactMap { $0.extent(in: rect) }
+        }
 
         var across: ClosedRange<CGFloat> { rect.minX...max(rect.minX, rect.maxX) }
     }
@@ -63,6 +73,18 @@ final class Proofreader {
         let paragraph: Int
         /// Whether it's the first line of its paragraph.
         let isFirst: Bool
+
+        var end: Int { parts.last.map { NSMaxRange($0.range) } ?? 0 }
+
+        /// Whether it's the same line as another, wherever in its column that is.
+        func isAlike(_ other: Row, in column: CGRect, _ otherColumn: CGRect, within rounding: CGFloat) -> Bool {
+            parts.count == other.parts.count && zip(parts, other.parts).allSatisfy {
+                $0.range == $1.range && $0.text == $1.text && abs($0.rect.width - $1.rect.width) < rounding
+                    && abs($0.rect.minX - column.minX - $1.rect.minX + otherColumn.minX) < rounding
+                    && abs($0.rect.height - $1.rect.height) < rounding
+                    && abs($0.baseline - $0.rect.minY - $1.baseline + $1.rect.minY) < rounding
+            }
+        }
     }
 
     /// Lines may be out by this much through rounding.
@@ -85,14 +107,18 @@ final class Proofreader {
         blocks = blocks(in: flow, on: page)
         let still = page.withoutSliding, isSliding = still != page
         let rest = isSliding ? PageComposer().compose(still.following(flow)) : flow
-        for ((story, set), slid) in zip(zip(stories, rest.stories), flow.stories) {
+        let closed = still.withoutOpenings, isOpened = closed != still
+        let before = isOpened ? PageComposer().compose(closed.following(flow)) : rest
+        for (number, story) in stories.enumerated() {
             let frames = story.frames.filter { page[$0]?.textFrame != nil && taken.insert($0).inserted }
-            guard set.frames.map(\.id) == frames else {
-                report(.wrongFrames, "story “\(story.id)” is in frames \(frames) and the flow has \(set.frames.map(\.id))")
+            let set = before.stories[number], opened = rest.stories[number]
+            guard set.frames.map(\.id) == frames, opened.frames.map(\.id) == frames else {
+                report(.wrongFrames, "story “\(story.id)” is in frames \(frames) and the flow has \(opened.frames.map(\.id))")
                 continue
             }
-            read(set, of: story, on: still)
-            if isSliding { checkSliding(from: set, to: slid, on: page) }
+            guard let rows = read(set, of: story, on: closed) else { continue }
+            if isOpened { checkOpening(from: rows, to: opened, on: still) }
+            if isSliding { checkSliding(from: opened, to: flow.stories[number], on: page) }
         }
         return problems
     }
@@ -142,8 +168,19 @@ final class Proofreader {
 
     // MARK: A story
 
-    private func read(_ set: StoryFlow, of story: PageStory, on page: PageLayout) {
+    private func read(_ set: StoryFlow, of story: PageStory, on page: PageLayout) -> [Row]? {
         manuscript = manuscript(of: story)
+        guard let rows = rows(of: set, on: page) else { return nil }
+        for (index, row) in rows.enumerated() {
+            check(row)
+            checkFullness(of: row, before: index + 1 < rows.count ? rows[index + 1] : nil)
+        }
+        checkFilling(rows, overset: set.oversetRange)
+        return rows
+    }
+
+    /// The lines of a story, now that it's known which columns there are and what's in front of them.
+    private func rows(of set: StoryFlow, on page: PageLayout) -> [Row]? {
         columns = []
         var lines: [(column: Int, line: LineFlow)] = []
         for frame in set.frames {
@@ -154,7 +191,7 @@ final class Proofreader {
             let rects = manuscript.isRightToLeft ? across.reversed() : across
             guard frame.columns.count == rects.count, zip(frame.columns, rects).allSatisfy({ $0.rect.isClose(to: $1) }) else {
                 report(.wrongFrames, "“\(frame.id)” should have columns \(rects) and has \(frame.columns.map(\.rect))")
-                return
+                return nil
             }
             let shapes = front.filter { $0.runaround != nil }.map { ($0, outlines(of: $0)) }
             let least = shapes.compactMap { KeepOut($0, over: item, bound: .least, outlines: $1) }
@@ -183,8 +220,7 @@ final class Proofreader {
                 rows.append(Row(column: column, parts: [line], paragraph: paragraph, isFirst: isFirst))
             }
         }
-        for (index, row) in rows.enumerated() { check(row, next: index + 1 < rows.count ? rows[index + 1] : nil) }
-        checkFilling(rows, overset: set.oversetRange)
+        return rows
     }
 
     /// It takes a while to work out an outline, so it's kept for when the item has only been moved or turned, and the lines in it
@@ -209,6 +245,113 @@ final class Proofreader {
         return (0..<frame.columns).map {
             CGRect(x: frame.insets.left + CGFloat($0) * (each + frame.gutter), y: frame.insets.top, width: each, height: height)
         }
+    }
+
+    // MARK: Text that opens
+
+    /// Goes through a story that was opened for something, by the lines it had before.
+    ///
+    /// Those are to be the same everywhere but beside that. Only if it's no taller than one of them may the rest of a paragraph be
+    /// set again, or where a line has come to something else that's in its way or to a column of another width.
+    private func checkOpening(from before: [Row], to opened: StoryFlow, on page: PageLayout) {
+        guard let rows = rows(of: opened, on: page) else { return }
+        checkText(rows.flatMap(\.parts), overset: opened.oversetRange)
+        let old = Dictionary(before.map { ($0.parts[0].range.location, $0) }) { first, _ in first }
+        /// Where a line ended before, if that wasn't in the middle of a word.
+        let ends = Set(before.map(\.end).filter { end in
+            let paragraph = manuscript.paragraphs[manuscript.paragraph(at: end - 1)]
+            return end == NSMaxRange(paragraph.range) || paragraph.breaks.contains(end)
+        })
+        func isNear(_ row: Row, _ isIncluded: (KeepOut) -> Bool) -> Bool {
+            isBeside(row.parts[0].rect.minY...row.parts[0].rect.maxY, in: columns[row.column], isIncluded)
+        }
+        /// Whether some words that went beside something don't go as far as any of the lines did.
+        func isTooShort(_ words: Range<Int>) -> Bool {
+            !words.isEmpty && !ends.contains { $0 > words.lowerBound && $0 <= words.upperBound }
+        }
+        var feet: [Int: CGFloat] = [:], isUntouched = true, isFree = false
+        /// The words that are going beside something, where that ends, as closely as it can be told, and whether it's no taller
+        /// than a line. Those that come after a gap don't belong with those before it.
+        var run: (start: Int, gap: Int?, column: Int, foot: ClosedRange<CGFloat>, isLow: Bool)?
+        for (index, row) in rows.enumerated() {
+            let column = columns[row.column], first = row.parts[0], start = first.range.location, y = first.rect.minY
+            let was = old[start], hasMoved = was.map { $0.column != row.column || $0.parts[0].rect.minY != y } ?? true
+            /// Whether it's so close to the foot that it can count as one of them or as the next. That can go for more than one line
+            /// if there's no telling how far down a scatter of small things comes.
+            var isAtFoot = false
+            func endRun() {
+                guard let last = run, last.column != row.column || last.foot.lowerBound <= y + rounding else { return }
+                // What reaches into a line by more than a hundredth of a point is beside it.
+                isAtFoot = last.column == row.column && last.foot.upperBound > y + 0.01
+                isFree = isFree || last.isLow && (isTooShort(last.start..<(last.gap ?? start))
+                    || isAtFoot && isTooShort(last.start..<(last.gap ?? row.end)))
+                if !isAtFoot { run = nil }
+            }
+            if index > 0, let above = rows[index - 1].parts.first?.rect, y > above.maxY + above.height, run?.gap == nil {
+                run?.gap = start
+            }
+            endRun()
+            // If the paragraph before this one was set again, it doesn't matter where that ends.
+            if row.isFirst, isFree {
+                run?.start = start
+                run?.gap = nil
+            }
+            if run == nil, !isAtFoot, isNear(row, \.item.opensText) {
+                let least = foot(of: row, column.least), height = max(first.rect.height, was?.parts[0].rect.height ?? 0)
+                let isLow = least - y < height + manuscript.paragraphs[row.paragraph].style.lineSpacing + rounding
+                run = (start, nil, row.column, least...max(least, foot(of: row, column.most)), isLow)
+                isUntouched = false
+                endRun()
+            }
+            check(row, isSpread: run != nil || isAtFoot)
+            if let run { feet[index + 1] = run.foot.upperBound }
+            if isUntouched, hasMoved {
+                // Nothing before it has moved, so if it has, then there's something where it was.
+                if !(was.map { isNear($0, \.item.opensText) } ?? false) {
+                    report(.setAgain, "\(name(first)) isn't where it was, and there's nothing there that it would open for")
+                }
+                isUntouched = false
+            }
+            if row.isFirst, !isAtFoot { isFree = false }
+            if run != nil, !isAtFoot { continue }
+            // Somewhere else there may be more room for it or less, even if that makes no difference to this line.
+            if hasMoved {
+                isFree = isFree || isNear(row) { !$0.item.opensText } || was.map { was in
+                    isNear(was) { !$0.item.opensText } || abs(columns[was.column].rect.width - column.rect.width) > rounding
+                } ?? false
+            }
+            if let was, row.isAlike(was, in: column.rect, columns[was.column].rect, within: rounding) { continue }
+            // It can't be told whether one at the foot was to go beside it or below, and only one of them has to be full.
+            if isAtFoot { continue }
+            if isFree {
+                checkFullness(of: row, before: index + 1 < rows.count ? rows[index + 1] : nil)
+            } else {
+                report(.setAgain, "\(name(first)) isn't as it was, and there's nothing beside it")
+            }
+        }
+        checkFilling(rows, overset: opened.oversetRange, below: feet)
+    }
+
+    /// Whether any of some things could be in the way of a line between two heights.
+    private func isBeside(_ band: ClosedRange<CGFloat>, in column: Column, _ isIncluded: (KeepOut) -> Bool) -> Bool {
+        column.most.contains {
+            isIncluded($0) && !$0.blocked(band, across: column.across, head: column.rect.minY, foot: column.rect.maxY).isEmpty
+        }
+    }
+
+    /// Where the text goes on below what a line is beside. If there's no room for a line before the next thing, that's below both.
+    private func foot(of row: Row, _ things: [KeepOut]) -> CGFloat {
+        let rect = row.parts[0].rect, column = columns[row.column]
+        func foot(beside band: ClosedRange<CGFloat>) -> CGFloat? {
+            things.filter {
+                $0.item.opensText
+                    && !$0.blocked(band, across: column.across, head: column.rect.minY, foot: column.rect.maxY).isEmpty
+            }.compactMap { $0.extent(in: column.rect)?.upperBound }.max()
+        }
+        var end = foot(beside: rect.minY...rect.maxY) ?? rect.minY
+        let height = manuscript.height(manuscript.paragraphs[row.paragraph].range)
+        while let next = foot(beside: end...(end + height)), next > end + rounding { end = next }
+        return end
     }
 
     // MARK: Lines that slide aside
@@ -325,7 +468,8 @@ final class Proofreader {
 
     // MARK: A line
 
-    private func check(_ row: Row, next: Row?) {
+    /// `isSpread` is for one that may be further away from what's beside it than it has to be.
+    private func check(_ row: Row, isSpread: Bool = false) {
         let paragraph = manuscript.paragraphs[row.paragraph], column = columns[row.column], first = row.parts[0]
         for (part, after) in zip(row.parts, row.parts.dropFirst()) {
             if abs(part.baseline - after.baseline) > rounding || abs(part.rect.height - after.rect.height) > rounding {
@@ -350,10 +494,18 @@ final class Proofreader {
         for part in row.parts {
             checkBox(part, of: paragraph, in: column, measure)
             checkBreak(at: NSMaxRange(part.range), of: part, in: paragraph, column, room: most.first { $0.overlaps(part) })
-            checkPosition(part, of: paragraph, measure, least, narrowest)
+            if !isSpread || paragraph.style.alignment != .justified {
+                checkPosition(part, of: paragraph, measure, least, narrowest)
+            }
             checkWords(on: part, of: paragraph)
         }
+    }
+
+    private func checkFullness(of row: Row, before next: Row?) {
+        let paragraph = manuscript.paragraphs[row.paragraph], column = columns[row.column], first = row.parts[0]
         guard paragraph.wrapping.mode == .standard || paragraph.wrapping.mode == .character else { return }
+        let band = first.rect.minY...first.rect.maxY, measure = Measure(paragraph, isFirst: row.isFirst, in: column.across)
+        let least = gaps(in: column, band, measure, .least), most = gaps(in: column, band, measure, .most)
 
         // Every line takes as much as fits it. So the next word fits neither at the end of a part of a line nor in a gap that was
         // passed over. If it's a tall one, it only fits if a line that's tall enough for it would have the same room.
@@ -445,10 +597,10 @@ final class Proofreader {
             if near.isEmpty { report(.tooClose, "\(name(line)) at \(rect) is in a gap that's too narrow to use") }
         }
         // What hangs outside the column has to keep away from what's out there, though that makes no difference to the column. A
-        // picture that's too wide for it can't.
+        // picture that's too wide for it can't. What the text next to it opens for doesn't count.
         for (from, to) in [(rect.minX, column.rect.minX), (column.rect.maxX, rect.maxX)]
         where to > from + rounding && !manuscript.isPicture(line.range) {
-            near += column.least.filter { !$0.area(in: inner, across: from...to).isEmpty }
+            near += column.least.filter { !$0.item.opensText && !$0.area(in: inner, across: from...to).isEmpty }
         }
         if !near.isEmpty {
             let names = near.map { "“\($0.item.id)”" }.joined(separator: " and ")
@@ -608,10 +760,13 @@ final class Proofreader {
 
     /// Each line goes in the first place after the one before it that has room for it, and text is only overset when there's no
     /// such place.
-    private func checkFilling(_ rows: [Row], overset: NSRange?) {
+    ///
+    /// `feet` are the places, by the rows after them, that the text may start below even if there's room above.
+    private func checkFilling(_ rows: [Row], overset: NSRange?, below feet: [Int: CGFloat] = [:]) {
         for (index, row) in rows.enumerated() {
             let line = row.parts[0], y = line.rect.minY
-            let start = start(after: index > 0 ? rows[index - 1] : nil, in: row.paragraph)
+            var start = start(after: index > 0 ? rows[index - 1] : nil, in: row.paragraph)
+            if let foot = feet[index] { start.y = max(start.y, row.column == start.column ? min(foot, y) : foot) }
             if index > 0, row.column == start.column, y < start.y - rounding {
                 report(.overlap, "\(name(line)) is at \(y), and what's above it and the space between them end at \(start.y)")
             }
@@ -625,7 +780,9 @@ final class Proofreader {
         guard let overset, overset.location < manuscript.text.length, overset.location >= 0 else { return }
         let paragraph = manuscript.paragraph(at: overset.location), whole = manuscript.paragraphs[paragraph].range
         let need = need(from: overset.location, to: NSMaxRange(whole), in: paragraph)
-        if let missed = firstRoom(for: need, after: start(after: rows.last, in: paragraph), before: nil) {
+        var start = start(after: rows.last, in: paragraph)
+        if let foot = feet[rows.count] { start.y = max(start.y, foot) }
+        if let missed = firstRoom(for: need, after: start, before: nil) {
             report(.overset, "\(quote(overset)) is overset, and there's room for it at \(missed.y) in "
                    + columns[missed.column].name)
         }
@@ -655,7 +812,8 @@ final class Proofreader {
     /// The first place where a line certainly had room, or `nil` if there isn't one.
     ///
     /// A line goes to the first place below the one before it where its first word fits. The only ones it may pass over are those
-    /// where it would no longer fit a point further down.
+    /// where it would no longer fit a point further down, and those from the head to the foot of something that the text opens for.
+    /// Words that go there may keep further away from that than they have to, and there may be no room for all that should.
     private func firstRoom(for need: Need, after start: (column: Int, y: CGFloat),
                            before end: (column: Int, y: CGFloat)?) -> (column: Int, y: CGFloat)? {
         guard !columns.isEmpty, need.height > 0 else { return nil }
@@ -665,11 +823,12 @@ final class Proofreader {
             let isBroken = need.word - need.hang > measure.width
             let word = isBroken && !need.paragraph.hyphenates ? need.character : min(need.word, measure.width)
             func fits(at y: CGFloat) -> Bool {
-                gaps(in: column, y...(y + need.height), measure, .most)
-                    .contains { gap in
-                        gap.width >= word + 0.5
-                            || gap.width >= measure.width - 0.01 && (need.isPicture || word <= measure.width - 0.02)
-                    }
+                let band = y...(y + need.height)
+                guard !column.openings.contains(where: { $0.overlaps(band) }) else { return false }
+                return gaps(in: column, band, measure, .most).contains { gap in
+                    gap.width >= word + 0.5
+                        || gap.width >= measure.width - 0.01 && (need.isPicture || word <= measure.width - 0.02)
+                }
             }
             let head = number == start.column ? max(start.y, column.rect.minY) : column.rect.minY
             let lowest = column.rect.maxY - need.height - rounding

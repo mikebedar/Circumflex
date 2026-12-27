@@ -281,6 +281,45 @@ final class CircumflexDemoUITests: XCTestCase {
         XCTAssertNil(photograph().change(since: before, in: poem.frame), "The lines didn't go back")
     }
 
+    /// A tale opens for a pair of glasses, and closes again behind them. Its other lines stay as they are, only further down. If
+    /// the text goes beside the glasses instead, those after them are broken anew.
+    func testDraggingGlassesThroughATale() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        open("room")
+        let glasses = item("glasses"), tale = item("tale")
+        glasses.tap()
+        let shape = control(app.buttons["runaround-shape"])
+        /// The last lines, all of which are below the glasses.
+        func rest(_ photograph: Photograph) -> [ClosedRange<CGFloat>] { photograph.lines(in: tale.frame).suffix(8) }
+        func isSame(_ lines: [ClosedRange<CGFloat>], as others: [ClosedRange<CGFloat>]) -> Bool {
+            lines.count == others.count && zip(lines, others).allSatisfy {
+                abs($0.lowerBound - $1.lowerBound) < 1.5 && abs($0.upperBound - $1.upperBound) < 1.5
+            }
+        }
+        let open = photograph(), start = middle(of: glasses)
+        drag(from: start, to: start.withOffset(CGVector(dx: 0, dy: item("try").frame.midY - glasses.frame.midY)))
+        let closed = photograph()
+        XCTAssertGreaterThan(open.extent(of: .ink, in: tale.frame)?.maxY ?? 0,
+                             (closed.extent(of: .ink, in: tale.frame)?.maxY ?? .infinity) + 40, "The text didn't close")
+        XCTAssertTrue(isSame(rest(open), as: rest(closed)), "The lines after the glasses were broken anew")
+
+        drag(from: middle(of: glasses), to: start.withOffset(CGVector(dx: 0, dy: -30)))
+        XCTAssertTrue(isSame(rest(photograph()), as: rest(closed)), "The lines after the glasses were broken anew")
+        drag(from: middle(of: glasses), to: start)
+        glasses.tap()
+        let behavior = app.buttons["runaround-behavior"]
+        let place = shape.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+        place.press(forDuration: 0.05, thenDragTo: place.withOffset(CGVector(dx: 0, dy: -250)), withVelocity: .default,
+                    thenHoldForDuration: 0.1)
+        XCTAssertTrue(behavior.waitForExistence(timeout: 5))
+        behavior.tap()
+        app.buttons["Goes beside it"].tap()
+        XCTAssertTrue(behavior.waitForExistence(timeout: 5))
+        XCTAssertFalse(isSame(rest(photograph()), as: rest(closed)), "The lines after the glasses weren't broken anew")
+        undo()
+        XCTAssertTrue(isSame(rest(photograph()), as: rest(closed)), "Undo didn't put the lines back")
+    }
+
     // MARK: Typing
 
     /// The text on the page changes while someone types, and one undo takes all of it back. When they've finished, the keyboard
@@ -359,22 +398,96 @@ final class CircumflexDemoUITests: XCTestCase {
         XCTAssertTrue(pear.wait(for: \.frame, toEqual: before, timeout: 5), "The pear wasn't put back")
     }
 
+    /// However many columns there are and wherever the cable is, all the words of the telegram are there. When it's sent again,
+    /// they come in one after another.
+    func testATelegramAroundACable() {
+        openWithoutInspector("changes")
+        let cable = item("cable"), columns = app.segmentedControls.buttons
+        let start = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The Queen desires to'")).firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "There's no message")
+        /// All that's been sent so far, from one column to the next.
+        func message() -> String {
+            let others = ["Word by Word", "Valentia to Trinity Bay", "The Queen’s message to the President"]
+            return app.staticTexts.allElementsBoundByIndex.map(\.label)
+                .filter { text in !others.contains { text.hasPrefix($0) } }.joined(separator: " ")
+        }
+        func words(_ text: String) -> [Substring] { text.split(whereSeparator: \.isWhitespace) }
+        let whole = message(), all = words(whole)
+        XCTAssertEqual(all.count, 94, "This isn't the whole message: \(whole)")
+        for count in ["2 Columns", "3 Columns"] {
+            columns[count].tap()
+            let last = Photograph.take()
+            XCTAssertEqual(words(message()), all, "Words went missing in \(count)")
+            drag(from: middle(of: cable), to: middle(of: cable).withOffset(CGVector(dx: -90, dy: -70)))
+            XCTAssertNotNil(Photograph.take().change(since: last, in: app.windows.firstMatch.frame), "The cable didn't move")
+            XCTAssertEqual(words(message()), all, "Words went missing with the cable elsewhere in \(count)")
+        }
+
+        openWithoutInspector("changes", animations: true)
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "Nothing came in")
+        let first = words(start.label)
+        XCTAssertLessThan(first.count, 60, "It all came at once")
+        let hasGrown = NSPredicate { _, _ in MainActor.assumeIsolated { words(start.label).count > first.count + 5 } }
+        wait(for: [expectation(for: hasGrown, evaluatedWith: nil)], timeout: 15)
+        XCTAssertEqual(words(start.label).prefix(first.count), first[...], "The words that were there have changed")
+    }
+
+    /// The type gets smaller with every way that's counted, so that the heart is always full and has room for all of the words.
+    func testCountingTheWays() {
+        openWithoutInspector("scaling")
+        let sonnet = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'HOW DO I'")).firstMatch
+        XCTAssertTrue(sonnet.waitForExistence(timeout: 10))
+        let more = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Increment'")).firstMatch, heart = sonnet.frame
+        XCTAssertLessThan(heart.maxX, app.windows.firstMatch.frame.maxX, "VoiceOver outlines more than the heart")
+        var last = Photograph.take()
+        for (ways, end) in zip(4..., ["PRAISE.", "FAITH.", "SAINTS,—", "LIFE!—", "DEATH."]) {
+            more.tap()
+            let next = Photograph.take(), text = sonnet.label.replacingOccurrences(of: "\u{2060}", with: "")
+            XCTAssertTrue(text.hasSuffix(end), "The last words of \(ways) ways have no room: \(text)")
+            // Every word is somewhere else, so this is how far they reach.
+            let reach = next.change(since: last, in: heart)?.height ?? 0
+            XCTAssertGreaterThan(reach, heart.height * 0.72, "The heart isn't full with \(ways) ways")
+            last = next
+        }
+    }
+
+    /// While the poem is read, what hasn't been said is dark. Words that have been stay lit, and all are once it stops.
+    func testReadingAloud() {
+        openWithoutInspector("words")
+        let poem = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The Owl and the Pussy-Cat'")).firstMatch
+        XCTAssertTrue(poem.waitForExistence(timeout: 10))
+        let before = Photograph.take(), title = poem.frame.divided(atDistance: 50, from: .minYEdge).slice
+        let last = poem.frame.divided(atDistance: 200, from: .maxYEdge).slice, button = item("read")
+        button.tap()
+        XCTAssertTrue(button.wait(for: \.label, toEqual: "Stop", timeout: 5))
+        let isRead = NSPredicate { _, _ in
+            MainActor.assumeIsolated {
+                let now = Photograph.now()
+                return now.change(since: before, in: title) == nil && now.change(since: before, in: last) != nil
+            }
+        }
+        wait(for: [expectation(for: isRead, evaluatedWith: nil)], timeout: 20)
+        button.tap()
+        XCTAssertTrue(button.wait(for: \.label, toEqual: "Read Aloud", timeout: 5))
+        XCTAssertNil(Photograph.take().change(since: before, in: poem.frame), "Some of the words are still dark")
+    }
+
     // MARK: Helpers
 
-    private func open(_ page: String) {
-        app.launchArguments = ["-page", page, "-animations", "NO"]
+    private func open(_ page: String, animations: Bool = false) {
+        app.launchArguments = ["-page", page, "-animations", animations ? "YES" : "NO"]
         app.launch()
         fillScreen()
     }
 
     /// Opens a page that has no inspector. SwiftUI brings back the one that was open when the app was last used, and iPadOS 26.5
     /// sometimes keeps its place free then. So it's closed first, on a page that has one.
-    private func openWithoutInspector(_ page: String) {
+    private func openWithoutInspector(_ page: String, animations: Bool = false) {
         open("columns")
         _ = item("three")
         let setting = app.switches.firstMatch
         if setting.exists, app.windows.firstMatch.frame.contains(setting.frame) { app.buttons["show-inspector"].tap() }
-        open(page)
+        open(page, animations: animations)
     }
 
     /// From iPadOS 26 on, the app opens in the window it was last left in. These tests need one that's as large as the screen,

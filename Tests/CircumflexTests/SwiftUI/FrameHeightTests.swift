@@ -132,6 +132,26 @@ struct FrameHeightTests {
         #expect(try #require(article.sizes[0]).height < 0.01)
     }
 
+    @Test("When the text opens for something, the frame gets taller by what that takes, and goes back when it's gone",
+          arguments: [Surroundings.scrollView, .list], 1...2)
+    func opening(_ surroundings: Surroundings, columns: Int) async throws {
+        (article.columns, article.behavior) = (columns, .makeRoom)
+        let stage = Stage(size: CGSize(width: 600, height: 700)) { surroundings(ArticleView(article: article)) }
+        let spare = surroundings.spare
+        await stage.update()
+        try expectLeastHeight("At first", spare: spare)
+        let closed = try #require(article.sizes[0]).height, words = try #require(article.flows.last).lines.map(\.text)
+        article.picture = CGRect(x: 0, y: 50, width: 400, height: 90)
+        await stage.update()
+        try expectLeastHeight("opened", spare: spare)
+        let opened = try #require(article.sizes[0]).height
+        #expect(opened >= closed + 90 && opened < closed + 150, "\(closed), \(opened)")
+        #expect(try #require(article.flows.last).lines.map(\.text) == words)
+        article.picture = nil
+        await stage.update()
+        #expect(try #require(article.sizes[0]).height == closed)
+    }
+
     /// SwiftUI shows everything on whole pixels. That mustn't take anything from the width that the height was worked out for.
     @Test("It has room for its text at any width, even if a hair less would take another line")
     func hair() async throws {
@@ -402,6 +422,7 @@ extension StoryFlow {
     /// Where it is from the top left, or how large it is if it's somewhere else.
     var picture: CGRect?
     var alignment = Alignment.topLeading
+    var behavior = Runaround.Behavior.beside
 
     /// How large SwiftUI has made the frames.
     @ObservationIgnored private(set) var sizes: [Int: CGSize] = [:]
@@ -430,6 +451,7 @@ extension StoryFlow {
         (copy.text, copy.columns, copy.isEllipse) = (text, columns, isEllipse)
         (copy.width, copy.height) = (sizes[0]?.width ?? width, height)
         (copy.picture, copy.alignment) = place == nil ? (picture, alignment) : (place, .topLeading)
+        copy.behavior = behavior
         _ = Stage(size: CGSize(width: 900, height: 900)) { ArticleView(article: copy) }
         return copy.flows.last
     }
@@ -450,7 +472,8 @@ private struct ArticleView: View {
                 }
                 .frame(height: article.height).measured(by: article, as: 0)
                 if let picture = article.picture {
-                    Color.red.frame(width: picture.width, height: picture.height).textFlowsAround()
+                    Color.red.frame(width: picture.width, height: picture.height)
+                        .textFlowsAround(behavior: article.behavior)
                         .offset(x: picture.minX, y: picture.minY)
                 }
             }

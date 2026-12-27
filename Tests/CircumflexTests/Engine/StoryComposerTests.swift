@@ -323,6 +323,40 @@ struct StoryComposerTests {
         #expect(!rest.isOverset && (first.lines + rest.lines).map(\.text).joined() == text.string)
     }
 
+    @Test("A paragraph that goes on elsewhere isn't indented there again, but those after it are", arguments: [0, 8] as [CGFloat])
+    func leftOverIndents(headIndent: CGFloat) throws {
+        let text = Sample.text(Sample.paragraphs(3)) { ($0.firstLineHeadIndent, $0.headIndent) = (24, headIndent) }
+        let page = PageLayout.filled(with: text, width: 200, height: 300), first = PageComposer().compose(page).stories[0]
+        let left = try #require(first.oversetText), rest = PageComposer().compose(.filled(with: left, width: 200, height: 5000))
+        let whole = PageComposer().compose(.filled(with: text, width: 200, height: 5000)).stories[0]
+        let lines = rest.stories[0].lines, others = whole.lines.dropFirst(first.lines.count)
+        let paragraphs = left.string.split(separator: "\n").count
+        #expect(paragraphs > 1 && lines.count(where: { $0.rect.minX == 24 }) == paragraphs - 1)
+        #expect(lines[0].rect.minX == headIndent)
+        #expect(lines.map(\.text) == others.map(\.text) && lines.map(\.rect.minX) == others.map(\.rect.minX))
+    }
+
+    @Test("A paragraph runs the same way where it goes on elsewhere, whatever it goes on with", arguments: [
+        "זה טקסט ארוך מספיק כדי לגלוש English words, and quite a few of them, in Hebrew that runs from the right וגם זה",
+        "This runs from the left, whatever comes next: זה טקסט ארוך מספיק כדי לגלוש על פני כמה שורות and the end",
+        "זה טקסט ארוך מספיק 123 456 789 012 345 678 901 234 567 890 123 456 789 012 345 678 901 234 567 890",
+    ], [false, true])
+    func leftOverDirection(string: String, hasStyle: Bool) throws {
+        let text = NSMutableAttributedString(attributedString: Sample.text(string + "\nOne more. " + string))
+        if !hasStyle { text.removeAttribute(.paragraphStyle, range: NSRange(location: 0, length: text.length)) }
+        let whole = PageComposer().compose(.filled(with: text, width: 200, height: 5000)).stories[0].lines
+        for count in 1..<whole.count {
+            let height = whole[count - 1].rect.maxY + 0.5
+            let first = PageComposer().compose(.filled(with: text, width: 200, height: height)).stories[0]
+            let left = try #require(first.oversetText)
+            let rest = PageComposer().compose(.filled(with: left, width: 200, height: 5000)).stories[0].lines
+            try #require(first.lines.count == count && rest.map(\.text) == whole.dropFirst(count).map(\.text), "after \(count)")
+            for (line, other) in zip(rest, whole.dropFirst(count)) {
+                #expect(abs(line.rect.minX - other.rect.minX) < 0.05, "“\(line.text)” after \(count)")
+            }
+        }
+    }
+
     @Test("Only the first of two stories gets a frame they both claim, and frames that aren't on the page are passed over")
     func claims() throws {
         let frame = CGRect(x: 0, y: 0, width: 300, height: 300)

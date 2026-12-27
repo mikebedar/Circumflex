@@ -15,6 +15,8 @@ extension PageScript {
         case everything
         /// Everything again, and lines slide aside for most of what's in front of them.
         case sliding
+        /// Everything once more, and text opens for most of it.
+        case opening
 
         var testDescription: String { rawValue }
     }
@@ -45,9 +47,11 @@ private struct RandomEditor {
     }
 
     private var page: PageLayout { desk.page }
-    private var hasShapes: Bool { [.clippingPaths, .runarounds, .rightToLeft, .quotes, .everything, .sliding].contains(theme) }
-    private var hasChains: Bool { [.links, .rightToLeft, .pages, .everything, .sliding].contains(theme) }
-    private var hasWrapping: Bool { [.wrapping, .rightToLeft, .quotes, .pages, .everything, .sliding].contains(theme) }
+    /// Whether it's a bit of all the others.
+    private var isMixed: Bool { [.everything, .sliding, .opening].contains(theme) }
+    private var hasShapes: Bool { isMixed || [.clippingPaths, .runarounds, .rightToLeft, .quotes].contains(theme) }
+    private var hasChains: Bool { isMixed || [.links, .rightToLeft, .pages].contains(theme) }
+    private var hasWrapping: Bool { isMixed || [.wrapping, .rightToLeft, .quotes, .pages].contains(theme) }
     /// What there was before lines could slide aside. Themes that are older than that go on with these, so that a seed that once
     /// found a mistake still gives the page that had it.
     private static let behaviors: [Runaround.Behavior] = [.beside, .jumpOver, .jumpToNextColumn]
@@ -160,13 +164,14 @@ private struct RandomEditor {
                              behavior: random.pick([.beside, .beside, .beside] + Self.behaviors),
                              isInverted: random.chance(0.06), ignoresHoles: random.chance(0.6),
                              minimumTextWidth: random.pick([24, 24, 0, 60]))
-        case .sliding:
+        case .sliding, .opening:
             let shape: Runaround.Shape = random.pick([.box, .clippingPath, .clippingPath, .lines, .contour(outline()),
                                                       .contour(.alphaChannel())])
             return Runaround(shape,
                              outset: random.pick([0, 5, 12, 25, Edges(top: 4, left: 16, bottom: 9, right: 2)]),
                              side: random.pick(Runaround.Side.allCases),
-                             behavior: random.chance(0.6) ? .slideAside : random.pick(Runaround.Behavior.allCases),
+                             behavior: theme == .opening ? random.chance(0.6) ? .makeRoom : random.pick(Runaround.Behavior.allCases)
+                                 : random.chance(0.6) ? .slideAside : random.pick(Self.behaviors + [.slideAside]),
                              isInverted: random.chance(0.04), ignoresHoles: random.chance(0.6))
         case .quotes:
             return Runaround(random.pick([.lines, .lines, .lines, .lines, .lines, .box, .clippingPath]),
@@ -257,7 +262,7 @@ private struct RandomEditor {
         if theme == .rightToLeft { themes = [.columns, .links, .text] }
         if theme == .quotes { themes = [.runarounds, .wrapping, .columns, .links, .text, .text] }
         if theme == .pages { themes = [.wrapping, .columns, .links, .text] }
-        if theme == .everything || theme == .sliding {
+        if isMixed {
             themes = [.clippingPaths, .runarounds, .wrapping, .columns, .links, .text]
         }
         switch random.pick(themes) {

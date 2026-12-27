@@ -23,6 +23,7 @@ public struct LayoutCanvas: UIViewRepresentable {
     private let selection: Binding<PageItem.ID?>?
     private let tool: LayoutCanvasView.Tool
     private var guides: LayoutCanvasView.Guides = []
+    private var changes: Spring?
     private var onFlowChange: ((PageFlow) -> Void)?
 
     /// - Parameters:
@@ -39,6 +40,17 @@ public struct LayoutCanvas: UIViewRepresentable {
     public func guides(_ guides: LayoutCanvasView.Guides) -> LayoutCanvas {
         var canvas = self
         canvas.guides = guides
+        return canvas
+    }
+
+    /// Has the text change little by little, as ``TextFlow/animatesChanges(_:)`` does in a flow: words that are new fade in, words
+    /// that end up somewhere else travel there, and words that are gone fade out.
+    ///
+    /// - Parameter spring: What words travel by, or `nil` for text that changes at once. The longer it takes, the longer it takes
+    ///   them to fade as well.
+    public func animatesChanges(_ spring: Spring? = .smooth) -> LayoutCanvas {
+        var canvas = self
+        canvas.changes = spring
         return canvas
     }
 
@@ -77,6 +89,7 @@ public struct LayoutCanvas: UIViewRepresentable {
         if let selection { view.selection = selection.wrappedValue }
         if view.tool != tool { view.tool = tool }
         if view.guides != guides { view.guides = guides }
+        view.animatesChanges = changes
         view.isEditable = context.environment.isEnabled
     }
 

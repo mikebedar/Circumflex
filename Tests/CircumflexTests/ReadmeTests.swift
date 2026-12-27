@@ -40,30 +40,41 @@ private struct Essay: View {
     }
 }
 
-/// The same with other quotes: one with balanced lines, and one to type in.
-private struct OtherEssay: View {
+/// The same with another kind of quote.
+private struct OtherEssay<Quote: View>: View {
     let story: AttributedString
-    @State var quote: String
-    let isBalanced: Bool
+    let quote: Quote
 
     var body: some View {
         TextFlow(story, wrapping: .optimal) {
             TextFlowFrame(columns: 2, gutter: 28)
-            Group {
-                if isBalanced {
-                    TextFlow(ReadmeTests.red(quote), wrapping: .balanced) { TextFlowFrame() }
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    TextField("Quote", text: $quote, axis: .vertical)
-                        .background(alignment: .center) { Text(quote.isEmpty ? "Quote" : quote).hidden() }
-                        .foregroundStyle(.red)
-                }
-            }
-            .font(.title.italic())
-            .multilineTextAlignment(.center)
-            .frame(width: 280)
-            .textFlowsAround(.lines, outset: 16)
+            quote
+                .font(.title.italic())
+                .multilineTextAlignment(.center)
+                .frame(width: 280)
+                .textFlowsAround(.lines, outset: 16)
         }
+    }
+}
+
+/// One with balanced lines.
+private struct BalancedQuote: View {
+    let quote: AttributedString
+
+    var body: some View {
+        TextFlow(quote, wrapping: .balanced) { TextFlowFrame() }
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// One to type in.
+private struct TypedQuote: View {
+    @State var quote: String
+
+    var body: some View {
+        TextField("Quote", text: $quote, axis: .vertical)
+            .background(alignment: .center) { Text(quote.isEmpty ? "Quote" : quote).hidden() }
+            .foregroundStyle(.red)
     }
 }
 
@@ -85,6 +96,40 @@ private struct Ascent: View {
                 .animation(.easeOut(duration: 8), value: isAloft)
         }
         .onAppear { isAloft = true }
+    }
+}
+
+/// The one with text that changes.
+private struct Answer: View {
+    let answer: AttributedString
+
+    var body: some View {
+        TextFlow(answer) { TextFlowFrame() }
+            .animatesChanges()
+    }
+}
+
+/// The one with type that fills its frame.
+private struct Recap: View {
+    let recap: AttributedString
+
+    var body: some View {
+        TextFlow(recap) { TextFlowFrame(shape: Circle()) }
+            .scalesText(0.5...3)
+    }
+}
+
+/// The one with words that the app draws.
+private struct ReadAloud: View {
+    let poem: AttributedString
+    let spoken: Int
+
+    var body: some View {
+        TextFlow(poem) { TextFlowFrame(columns: 2) }
+            .drawsWords { word, context in
+                context.opacity = word.index < spoken ? 1 : 0.3
+                word.draw(in: &context)
+            }
     }
 }
 
@@ -120,6 +165,15 @@ struct ReadmeTests {
     private static let words = AttributedString((1...600).map { "word\($0)" }.joined(separator: " "))
     private static let pear = Artwork(.pear, size: CGSize(width: 240, height: 320), ink: .red).image
 
+    @Test("They're here word for word, or in the cookbook", .enabled(if: PackageFile.areThere))
+    func code() throws {
+        let tests = try PackageFile("Tests/CircumflexTests/ReadmeTests.swift")
+        let recipes = try PackageFile("Tests/CircumflexTests/Cookbook/Recipes.swift")
+        let blocks = try PackageFile("README.md").code.filter { $0.first != "dependencies: [" }
+        #expect(blocks.count > 15)
+        for block in blocks { #expect(tests.has(block) || recipes.has(block), "\(block.joined(separator: "\n"))") }
+    }
+
     @Test("Text runs around the picture in an article")
     func article() async throws {
         let stage = Stage(size: CGSize(width: 700, height: 560)) {
@@ -136,7 +190,7 @@ struct ReadmeTests {
         }
     }
 
-    fileprivate static func red(_ words: String) -> AttributedString {
+    private static func red(_ words: String) -> AttributedString {
         AttributedString(words, attributes: AttributeContainer([.foregroundColor: UIColor.red]))
     }
 
@@ -149,8 +203,8 @@ struct ReadmeTests {
             Group {
                 switch kind {
                 case .text: Essay(story: Self.words, quote: Self.red(quote))
-                case .balanced: OtherEssay(story: Self.words, quote: quote, isBalanced: true)
-                case .typed: OtherEssay(story: Self.words, quote: quote, isBalanced: false)
+                case .balanced: OtherEssay(story: Self.words, quote: BalancedQuote(quote: Self.red(quote)))
+                case .typed: OtherEssay(story: Self.words, quote: TypedQuote(quote: quote))
                 }
             }
             .background(.white)
@@ -197,6 +251,26 @@ struct ReadmeTests {
         #expect(photograph.ink[rows[0]...].contains { ($0.last?.upperBound ?? 0) > 450 })
     }
 
+    @Test("An answer is there, a recap fills its circle, and only what has been said is dark")
+    func effects() async {
+        func photograph(_ view: some View) async -> Photograph {
+            let stage = Stage(size: CGSize(width: 300, height: 300)) { view.background(.white) }
+            await stage.update()
+            return stage.photograph()
+        }
+        func darkness(_ photograph: Photograph) -> Int {
+            (0..<300).reduce(0) { sum, y in (0..<300).reduce(sum) { $0 + 255 - photograph.color(x: $1, y: y)[0] } }
+        }
+        let few = AttributedString("Your longest run since May"), many = Self.words
+        let written = await photograph(TextFlow(few) { TextFlowFrame() }), answer = await photograph(Answer(answer: few))
+        #expect(answer.inkedPixels() == written.inkedPixels() && answer.inkedPixels() > 0)
+        let recap = await photograph(Recap(recap: few))
+        #expect(recap.inkedPixels() > written.inkedPixels() * 4)
+        let silent = await photograph(ReadAloud(poem: many, spoken: 0)), all = await photograph(ReadAloud(poem: many, spoken: 600))
+        let begun = await photograph(ReadAloud(poem: many, spoken: 20))
+        #expect(0 < darkness(silent) && darkness(silent) < darkness(begun) && darkness(begun) < darkness(all))
+    }
+
     @Test("A page is on a canvas in SwiftUI and in UIKit, and can be changed from code")
     func canvas() async throws {
         let stage = Stage(size: CGSize(width: 612, height: 792)) {
@@ -208,12 +282,13 @@ struct ReadmeTests {
         #expect(shown.guides == [.frames, .links] && shown.flow[story: "body"]?.lines.isEmpty == false)
 
         final class Document { var page = PageLayout(size: .zero, items: []) }
-        let document = Document(), canvas = LayoutCanvasView(page: shown.page)
+        let document = Document()
+        var page = shown.page
+        let canvas = LayoutCanvasView(page: page)
         canvas.guides = [.frames, .links]
         canvas.onPageChange = { document.page = $0 }
         canvas.frame = CGRect(x: 0, y: 0, width: 612, height: 792)
 
-        var page = shown.page
         page["left"]?.textFrame?.columns = 3
         page["guitar"]?.runaround = Runaround(.clippingPath, outset: 16, side: .largest)
         page[story: "body"]?.wrapping = TextWrapping(.optimal, hyphenates: true, hangsPunctuation: true)
@@ -236,10 +311,42 @@ struct ReadmeTests {
         let within = try #require(canvas.flow[frame: "right"]).lines.map { CGPath(rect: $0.rect, transform: nil) }
         #expect(within.count > 10 && within.allSatisfy { $0.subtracting(oval).isEmpty })
 
-        page["right"] = nil
-        page["left"]?.frame.size.height = 200
-        let flow = PageComposer().compose(page), rest = try #require(flow[story: "body"]?.oversetText)
-        #expect(flow[story: "body"]?.isOverset == true)
-        #expect((flow[frame: "left"]?.text ?? "") + rest.string == String(Self.words.characters))
+    }
+
+    @Test("A page can be printed, all of it or a sheet at a time, and says where its text went")
+    func printing() throws {
+        var text = AttributedString("Words by the hundred\n")
+        let headline = text.startIndex..<text.endIndex
+        text[headline].textWrapping = .balanced
+        text += Self.words
+        let page = PageLayout(size: CGSize(width: 612, height: 792), items: [
+            .text(id: "left", frame: CGRect(x: 36, y: 36, width: 340, height: 420)),
+        ], stories: [PageStory(id: "body", text: text, frames: ["left"])])
+        func pages(_ pdf: Data) -> Int? { CGDataProvider(data: pdf as CFData).flatMap(CGPDFDocument.init)?.numberOfPages }
+
+        let composer = PageComposer()
+        let pdf = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: page.size)).pdfData {
+            $0.beginPage()
+            composer.draw(page, in: $0.cgContext)
+        }
+
+        let flow = composer.compose(page)
+        let lines = flow[frame: "left"]?.lines          // with their text, and where each one is
+        let isOverset = flow[story: "body"]?.isOverset  // whether some of it didn't fit
+        let rest = flow[story: "body"]?.oversetText     // what didn't fit
+        #expect(pages(pdf) == 1 && lines?.isEmpty == false && isOverset == true)
+        #expect((flow[frame: "left"]?.text ?? "") + (rest?.string ?? "") == String(text.characters))
+
+        func sheets(of sheet: CGSize) -> Data {
+            let pdf = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: sheet)).pdfData {
+                for top in stride(from: 0, to: page.size.height, by: sheet.height) {
+                    $0.beginPage()
+                    $0.cgContext.translateBy(x: 0, y: -top)
+                    composer.draw(page, in: $0.cgContext)
+                }
+            }
+            return pdf
+        }
+        #expect(pages(sheets(of: CGSize(width: 612, height: 396))) == 2)
     }
 }

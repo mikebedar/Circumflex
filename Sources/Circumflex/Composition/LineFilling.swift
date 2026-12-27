@@ -17,7 +17,7 @@ struct LineFilling {
         self.cursor = cursor
         metrics = planner.metrics
         costs = LineCosts(planner)
-        stop = metrics.stop(after: start.offset)
+        stop = planner.stop(after: start.offset)
         line = start
     }
 

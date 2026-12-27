@@ -63,6 +63,29 @@ struct Ink {
         largest(vDSP.absolute(vDSP.subtract(amounts, other.amounts)))
     }
 
+    /// The place that looks the most different on two pages, going by how much ink there is around it. A letter that's a pixel
+    /// further on or drawn a little softer hardly counts then, and one that's gone or somewhere else does.
+    func jump(from other: Ink) -> (amount: Float, place: CGPoint) {
+        largest(vDSP.absolute(vDSP.subtract(blurred, other.blurred)))
+    }
+
+    /// How much ink there is on average in the 5 by 5 pixels around each one.
+    private var blurred: [Float] {
+        var amounts = amounts, blurred = amounts
+        amounts.withUnsafeMutableBytes { amounts in
+            blurred.withUnsafeMutableBytes { blurred in
+                func buffer(_ bytes: UnsafeMutableRawBufferPointer) -> vImage_Buffer {
+                    vImage_Buffer(data: bytes.baseAddress, height: vImagePixelCount(height), width: vImagePixelCount(width),
+                                  rowBytes: width * MemoryLayout<Float>.stride)
+                }
+                var source = buffer(amounts), target = buffer(blurred)
+                vImageConvolve_PlanarF(&source, &target, nil, 0, 0, [Float](repeating: 1 / 25, count: 25), 5, 5, 0,
+                                       vImage_Flags(kvImageBackgroundColorFill))
+            }
+        }
+        return blurred
+    }
+
     /// The smallest box around the ink in part of a page, in points, or `nil` if there isn't any. Less than `threshold` doesn't
     /// count.
     func bounds(in part: CGRect = .infinite, threshold: Float = 0.2) -> CGRect? {

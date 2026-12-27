@@ -15,6 +15,8 @@ struct Obstacle: Equatable {
     let minimumTextWidth: CGFloat
     /// Whether text is set as if it weren't there, and its lines slide out of the way afterwards.
     let slidesLines: Bool
+    /// Whether text is set as if it weren't there, and is opened for it afterwards.
+    let opensText: Bool
 
     /// Everywhere that's closed to text.
     private let closed: Silhouette
@@ -30,7 +32,7 @@ struct Obstacle: Equatable {
     init?(_ item: PageItem, over frame: PageItem, contours: ContourCache, margin: CGFloat = 0) {
         guard let runaround = item.runaround, let area = contours.area(of: item), let reach = area.reach else { return nil }
         let toFrame = item.placement.transform(to: frame.placement), page = frame.box
-        slidesLines = runaround.slidesLines
+        (slidesLines, opensText) = (runaround.slidesLines, runaround.opensText)
         let near = runaround.isInverted ? page : page.insetBy(dx: -margin, dy: slidesLines ? -LineSlider.farthest : 0)
         // Most things are nowhere near, and their boxes are enough to tell.
         guard reach.applying(toFrame).intersects(near) else { return nil }
@@ -38,8 +40,8 @@ struct Obstacle: Equatable {
         guard let bounds = closed.bounds, (runaround.isInverted ? Silhouette(area.shape, toFrame) : closed).touches(near)
         else { return nil }
         self.closed = closed
-        behavior = runaround.isInverted || slidesLines ? .beside : runaround.behavior
-        side = runaround.isInverted ? .both : runaround.side
+        behavior = runaround.isInverted || slidesLines || opensText ? .beside : runaround.behavior
+        side = runaround.isInverted ? .both : opensText && runaround.side == .both ? .largest : runaround.side
         minimumTextWidth = runaround.minimumTextWidth
         (left, right, top) = (bounds.minX, bounds.maxX, bounds.minY)
         bottom = behavior == .jumpToNextColumn ? .infinity : bounds.maxY
@@ -72,6 +74,26 @@ struct Obstacle: Equatable {
     /// Which side of it text goes to in a column, if it goes to one of them only.
     func openSide(in column: CGRect) -> Runaround.Side {
         side == .left || side == .right ? side : roomierSides[column] ?? closed.roomierSide(in: column)
+    }
+
+    /// How far down it comes in a column, or `nil` if it's nowhere in it.
+    func foot(in column: CGRect) -> CGFloat? {
+        let lowest = min(bottom, column.maxY)
+        var above = max(top, column.minY), below = lowest
+        guard above < below, !covered(from: above, to: lowest, in: column).isEmpty else { return nil }
+        while below - above > Silhouette.rounding {
+            let middle = (above + below) / 2
+            // In a column that's tall beyond all measure there needn't be a number between the two.
+            guard middle > above, middle < below else { break }
+            if covered(from: middle, to: lowest, in: column).isEmpty { below = middle } else { above = middle }
+        }
+        return below
+    }
+
+    /// Whether the part of it that's in a column is taller than something.
+    func isTaller(than height: CGFloat, in column: CGRect) -> Bool {
+        guard let foot = foot(in: column), foot - height > column.minY else { return false }
+        return !covered(from: column.minY, to: foot - height, in: column).isEmpty
     }
 
     /// The parts of a line between two heights that it covers itself, whatever it does to the text beside it.

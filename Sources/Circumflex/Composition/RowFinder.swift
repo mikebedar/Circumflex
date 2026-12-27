@@ -203,7 +203,7 @@ struct RowFinder {
         let planner = planner, metrics = planner.metrics, style = metrics.style
         let indents = LineIndents(head: kind.startsParagraph ? style.firstLineHeadIndent : style.headIndent,
                                   tail: style.tailIndent, isRightToLeft: metrics.isRightToLeft)
-        let slots = planner.strip.slots(atOrBelow: y, downTo: lowest, height: kind.height, indents: indents,
+        let slots = planner.strip.slots(atOrBelow: y, downTo: min(lowest, planner.lowest), height: kind.height, indents: indents,
                                         hangs: planner.wrapping.hangsPunctuation) { slots in
             looks += 1
             reach = max(reach, slots.y + kind.height)

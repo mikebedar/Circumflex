@@ -41,8 +41,14 @@ public struct TextFlow<Content: View>: View {
     private let wrapping: TextWrapping
     private let content: Content
     private var onFlowChange: ((StoryFlow) -> Void)?
+    /// There are none unless the app asks for some.
+    var effects = TextEffects()
     @State private var memory = FlowMemory()
     @Environment(\.self) private var environment
+    // The environment as a whole can be out of date about what hasn't been read from it before. These two only matter once there's
+    // an effect.
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @Environment(\.textTime) private var textTime
 
     /// - Parameters:
     ///   - text: The text, styled as you'd style it for a text view.
@@ -86,7 +92,8 @@ public struct TextFlow<Content: View>: View {
     }
 
     public var body: some View {
-        let story = PageStory(id: "text", text: memory.finished(text, in: environment), frames: [], wrapping: wrapping)
+        let story = PageStory(id: "text", text: memory.finished(text, in: environment), frames: [], wrapping: wrapping,
+                              scaling: effects.scaling)
         let text = TextByItself(story, memory.textByItself), memory = memory
         ZStack { content }
             .environment(\.textByItself, text)
@@ -94,9 +101,10 @@ public struct TextFlow<Content: View>: View {
             .overlayPreferenceValue(TextFlowPart.Key.self) { parts in
                 GeometryReader { geometry in
                     let flow = memory.set(text, in: FlowPlaces(parts, in: geometry, contours: memory.composer.contours))
+                    let inks = memory.inks(for: flow, of: text.story.text, effects, onlyFades: reducesMotion, at: textTime)
                     ZStack {
                         ForEach(Array(flow.columns.enumerated()), id: \.element.item.id) { index, column in
-                            TextFlowColumn(column: column.text, size: column.item.frame.size)
+                            TextFlowColumn(column: column.text, size: column.item.frame.size, ink: inks?[index])
                                 .equatable()
                                 .placed(as: column.item)
                                 .accessibilitySortPriority(-Double(index))
@@ -154,31 +162,45 @@ private struct Announcement<Value: Hashable>: View {
 private struct TextFlowColumn: View, @preconcurrency Equatable {
     let column: FrameFlow
     let size: CGSize
+    /// What there is to see if there's an effect.
+    let ink: TextInk?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     /// Lines that weren't set again are the same objects as before, so a column none of whose lines were isn't drawn again.
     static func == (a: TextFlowColumn, b: TextFlowColumn) -> Bool {
         let old = a.column.lines, new = b.column.lines
-        return a.size == b.size && old.count == new.count
-            && zip(old, new).allSatisfy { $0.fragment === $1.fragment && $0.rect == $1.rect && $0.baseline == $1.baseline }
+        guard a.size == b.size, old.count == new.count, zip(old, new).allSatisfy({ $0.isSame(as: $1) }) else { return false }
+        guard let before = a.ink, let now = b.ink else { return a.ink == nil && b.ink == nil }
+        return before.isSame(as: now)
     }
 
     var body: some View {
         let lines = column.lines
-        // Punctuation that hangs and letters that lean put ink outside the column.
-        let margin = lines.map(\.rect.height).max() ?? 0
-        Canvas { context, _ in
-            // UIKit's colors don't know what SwiftUI's environment says.
-            let traits = UITraitCollection.current.modifyingTraits {
+        // Punctuation that hangs, letters that lean and a large initial on a low line put ink outside the column.
+        let margin = max(lines.map(\.rect.height).max() ?? 0, column.overhang)
+        // UIKit's colors don't know what SwiftUI's environment says.
+        let traits = { [colorScheme, contrast] (traits: UITraitCollection) in
+            traits.modifyingTraits {
                 $0.userInterfaceStyle = colorScheme == .dark ? .dark : .light
                 $0.accessibilityContrast = contrast == .increased ? .high : .normal
             }
-            context.translateBy(x: margin, y: margin)
-            context.withCGContext { context in traits.performAsCurrent { column.draw(in: context) } }
         }
-        .padding(-margin)
+        Group {
+            if let ink {
+                LivelyText(ink: ink, size: size, margin: margin, traits: traits)
+                    .frame(width: size.width, height: size.height, alignment: .topLeading)
+            } else {
+                Canvas { context, _ in
+                    context.translateBy(x: margin, y: margin)
+                    context.withCGContext { context in traits(.current).performAsCurrent { column.draw(in: context) } }
+                }
+                .padding(-margin)
+            }
+        }
         .frame(width: size.width, height: size.height)
+        // Otherwise VoiceOver outlines the margin as well.
+        .contentShape(.accessibility, Rectangle())
         .accessibilityElement()
         .accessibilityLabel(column.spokenText)
         .accessibilityAddTraits(.isStaticText)
@@ -198,6 +220,7 @@ private final class FlowMemory {
     let composer = PageComposer()
     let textByItself = TextByItself.Composer()
     let heights = FrameHeights()
+    private var effects: EffectMemory?
     private var last: (given: FlowText, defaults: TextDefaults, text: NSAttributedString)?
     private var reported: Whereabouts?
     /// How many reports there have been since the app last had time for anything else.
@@ -228,11 +251,28 @@ private final class FlowMemory {
 
     func set(_ text: TextByItself, in places: FlowPlaces) -> Flow {
         places.shareTouches()
+        // A frame that's as tall as its text has no height that the text could fill.
+        var asWritten = text.story
+        asWritten.scaling = 1...1
         let (heights, need) = heights.fit(places.frames, text) {
-            composer.compose(places.page(text.story, heights: $0)).stories[0]
+            composer.compose(places.page(asWritten, heights: $0)).stories[0]
         }
-        let page = places.page(text.story, heights: heights), flow = composer.compose(page).stories[0]
+        let page = places.page(need == nil ? text.story : asWritten, heights: heights), flow = composer.compose(page).stories[0]
         return Flow(columns: Array(zip(page.items, flow.frames)), story: places.story(flow, heights: heights), need: need)
+    }
+
+    /// How each column is drawn, or `nil` if there's no more to that than its lines. What there was to see of them while there was
+    /// an effect is forgotten then, because it won't be true any more by the time there's one again.
+    func inks(for flow: Flow, of text: NSAttributedString, _ effects: TextEffects, onlyFades: Bool,
+              at time: TimeInterval?) -> [TextInk]? {
+        let style = WordMotion.Style(effects.changes, onlyFades: onlyFades)
+        guard style != nil || effects.drawing != nil else {
+            self.effects = nil
+            return nil
+        }
+        let memory = self.effects ?? EffectMemory()
+        self.effects = memory
+        return memory.inks(for: flow.columns, of: text, at: time ?? Date.now.timeIntervalSinceReferenceDate, style, effects.drawing)
     }
 
     /// The text as it's set: with UIKit's attributes, and with a font, a paragraph style and a color wherever it had none.

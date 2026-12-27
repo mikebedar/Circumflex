@@ -66,8 +66,18 @@ struct Attachments {
     }
 }
 
+/// A picture that takes the place of one the app made.
+protocol StandIn: NSTextAttachment {
+    var original: NSTextAttachment { get }
+}
+
+extension NSTextAttachment {
+    /// The picture as the app made it.
+    var asMade: NSTextAttachment { (self as? any StandIn)?.original.asMade ?? self }
+}
+
 /// A picture in the text, as large as it made itself to fit a line.
-final class FittedPicture: NSTextAttachment {
+final class FittedPicture: NSTextAttachment, StandIn {
     let original: NSTextAttachment
     private let fitted: CGRect
 

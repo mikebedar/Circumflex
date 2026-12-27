@@ -51,15 +51,16 @@ extension PageStory {
     ///
     /// SwiftUI's text styles have their standard sizes here, because a page looks the same whatever size people read at.
     public init(id: ID = UUID().uuidString, text: some AttributedStringProtocol, frames: [PageItem.ID],
-                wrapping: TextWrapping = .standard) {
+                wrapping: TextWrapping = .standard, scaling: ClosedRange<CGFloat> = 1...1) {
         let text = NSAttributedString(circumflex: AttributedString(text, including: \.circumflex), defaults: TextDefaults(),
                                       color: UIColor.following)
-        self.init(id: id, text: text, frames: frames, wrapping: wrapping)
+        self.init(id: id, text: text, frames: frames, wrapping: wrapping, scaling: scaling)
     }
 
     /// A story with plain text, in the font and size that a `Text` has if you don't say anything about it.
-    public init(id: ID = UUID().uuidString, text: String, frames: [PageItem.ID], wrapping: TextWrapping = .standard) {
-        self.init(id: id, text: AttributedString(text), frames: frames, wrapping: wrapping)
+    public init(id: ID = UUID().uuidString, text: String, frames: [PageItem.ID], wrapping: TextWrapping = .standard,
+                scaling: ClosedRange<CGFloat> = 1...1) {
+        self.init(id: id, text: AttributedString(text), frames: frames, wrapping: wrapping, scaling: scaling)
     }
 }
 
@@ -114,7 +115,7 @@ struct TextDefaults: Equatable {
     var colors: [Color.Resolved] = []
 
     var uiFont: UIFont {
-        guard let font else { return UIFont(name: "Helvetica", size: 12) ?? .systemFont(ofSize: 12) }
+        guard let font else { return .ofTextWithoutOne }
         return resolve(font) ?? preferred(.body)
     }
 

@@ -412,6 +412,8 @@ struct ObstacleTests {
         var runarounds = paths.map { Runaround(.contour(.path($0)), outset: 5, side: .largest) }
         runarounds += paths.map { Runaround(.contour(.path($0)), outset: 5, isInverted: true, ignoresHoles: false) }
         runarounds += [Runaround(.box, outset: 5, behavior: .jumpOver), Runaround(.box, outset: 5, isInverted: true)]
+        runarounds += [Runaround(.box, outset: 5, behavior: .makeRoom)]
+        runarounds += [Runaround(.contour(.ellipse), outset: 5, behavior: .makeRoom)]
         runarounds += bad.map { Runaround(.contour(.ellipse), outset: Edges($0)) }
         runarounds += bad.map { Runaround(.box, outset: Edges(top: $0, left: 1, bottom: 1, right: 1)) }
         let contours = ContourCache()
@@ -430,6 +432,10 @@ struct ObstacleTests {
                             #expect(spans == spans.joined(in: Span(0, 300)))
                             let next = obstacle.nextOpening(below: y, height: 12, in: Self.column)
                             #expect(next > y || next == .infinity || y.isNaN)
+                        }
+                        for column in [Self.column, CGRect(x: 0, y: 0, width: 300, height: 1e300)] {
+                            let foot = obstacle.foot(in: column)
+                            #expect(foot.map { $0 > column.minY && $0 <= column.maxY } ?? true, "\(foot ?? 0) for \(box)")
                         }
                     }
                 }

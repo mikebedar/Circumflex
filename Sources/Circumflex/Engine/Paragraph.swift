@@ -52,6 +52,13 @@ final class Paragraph {
         storyWrapping = wrapping
     }
 
+    /// The same paragraph again, for its lines to go somewhere else. All that's known about its text is shared.
+    init(_ other: Paragraph) {
+        (source, location, attachments, storyWrapping) = (other.source, other.location, other.attachments, other.storyWrapping)
+        (string, style, wrapping, isRightToLeft) = (other.string, other.style, other.wrapping, other.isRightToLeft)
+        (text, metrics, offered) = (other.text, other.metrics, other.offered)
+    }
+
     /// Whether some text would be set just as this is.
     func isSet(like source: NSAttributedString, wrapping: TextWrapping) -> Bool {
         storyWrapping == wrapping && self.source.isEqual(to: source)
@@ -115,12 +122,23 @@ final class Paragraph {
 
     // MARK: Planning
 
-    /// Works out where the lines go if the paragraph can start at `head`. `changes` are the parts of the strip that are
-    /// different from when this was last done.
-    func plan(from head: CGFloat, on strip: GalleyStrip, changes: [GalleyStrip.Change]) {
-        if let plan, self.head == head, !changes.contains(where: {
+    /// How much space there is above it if it comes after another one.
+    func space(after previous: Paragraph) -> CGFloat {
+        previous.style.lineSpacing + previous.style.paragraphSpacing + style.paragraphSpacingBefore
+    }
+
+    /// Whether the lines are where they'd go if the paragraph can start at `head`. `changes` are the parts of the strip that are
+    /// different from when that was last worked out.
+    func isPlanned(from head: CGFloat, despite changes: [GalleyStrip.Change]) -> Bool {
+        guard let plan, self.head == head else { return false }
+        return !changes.contains {
             $0.span.start < plan.reach && $0.span.end > head && (wrapping.hangsPunctuation || !$0.isBeside)
-        }) { return }
+        }
+    }
+
+    /// Works out where the lines go, if that isn't known.
+    func plan(from head: CGFloat, on strip: GalleyStrip, changes: [GalleyStrip.Change]) {
+        if isPlanned(from: head, despite: changes) { return }
         self.head = head
         guard attachments.isEmpty else { return planWithPictures(on: strip) }
         plan = LinePlanner(metrics: metrics, wrapping: wrapping, strip: strip).plan(at: .init(y: head))
@@ -154,6 +172,16 @@ final class Paragraph {
 
     /// Forgets where the lines go, because there's no room to start the paragraph.
     func leaveOut() { plan = nil }
+
+    /// Puts the lines where somebody else has planned them, or where they'd go by themselves if there's no such plan. It's a copy
+    /// of `other`, which has been set in the meantime, and can use the lines of that if they're the same.
+    func take(_ plan: ParagraphPlan?, from head: CGFloat, on strip: GalleyStrip, like other: Paragraph) {
+        location = other.location
+        (metrics, offered) = (other.metrics, other.offered)
+        self.plan = plan
+        if plan == nil { self.plan(from: head, on: strip, changes: []) }
+        if lines == nil { setting = other.setting }
+    }
 
     /// The planned fragment that starts at an offset into the paragraph.
     func fragment(startingAt offset: Int) -> PlannedFragment? {
@@ -222,6 +250,18 @@ final class Paragraph {
         plan.isComplete = plan.fragments.last?.range.upperBound == text.length
         self.plan = plan
         setting = (plan.fragments.map(LineMeasure.init), offered, lines)
+    }
+}
+
+extension ParagraphPlan {
+    /// The fragments, line by line.
+    var lines: [ArraySlice<PlannedFragment>] {
+        var lines: [ArraySlice<PlannedFragment>] = [], start = 0
+        for (index, fragment) in fragments.enumerated() where !fragment.isContinued {
+            lines.append(fragments[start...index])
+            start = index + 1
+        }
+        return lines
     }
 }
 

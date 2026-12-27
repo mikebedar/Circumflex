@@ -20,7 +20,7 @@ struct RootView: View {
             List(selection: $page) {
                 Section("Gallery") { ForEach(DemoPage.gallery, content: row) }
                 Section("LayoutCanvas") { ForEach(DemoPage.canvasPages, content: row) }
-                Section("TextFlow") { row(.swiftUI) }
+                Section("TextFlow") { ForEach(DemoPage.flows, content: row) }
                 Section("UIKit") { row(.uiKit) }
             }
             .navigationTitle("Circumflex")
@@ -28,6 +28,9 @@ struct RootView: View {
             Group {
                 switch page {
                 case .swiftUI: SwiftUIPage()
+                case .changes: ChangesPage()
+                case .scaling: ScalingPage()
+                case .words: WordsPage()
                 case .uiKit: UIKitPage()
                 case let page?:
                     PageEditor(document: documents[page], showsInspector: $showsInspector,
@@ -63,7 +66,7 @@ struct RootView: View {
     /// What's being worked on, if the page is one on a canvas.
     private var document: PageDocument? {
         switch page {
-        case .swiftUI, .uiKit, nil: nil
+        case .swiftUI, .changes, .scaling, .words, .uiKit, nil: nil
         case let page?: documents[page]
         }
     }
@@ -99,7 +102,7 @@ private final class PageDocuments {
     subscript(page: DemoPage) -> PageDocument {
         if let document = opened[page] { return document }
         let document = PageDocument(page.layout ?? PageLayout(size: .zero), guides: page.guides, paper: page.paper,
-                                    motion: page.motion)
+                                    motion: page.motion, animatesChanges: page.animatesChanges)
         opened[page] = document
         return document
     }

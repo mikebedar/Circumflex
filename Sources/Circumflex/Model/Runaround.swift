@@ -39,6 +39,17 @@ public struct Runaround: Hashable, Sendable {
         /// With ``Side/both`` they go to whichever side has more room. When the shape crosses the middle of the column, that's
         /// suddenly the other one, so choose ``Side/left`` or ``Side/right`` for a shape that does.
         case slideAside
+        /// It's set as if the shape weren't there, and then it opens for it. The words at the height of the shape go beside it, and
+        /// the lines below move down just as they are. That's for something that comes up in the middle of a text.
+        ///
+        /// The words beside it are those of whole lines, so that the next one can stay as it was. They all go to the same side.
+        /// With ``Side/both`` that's the one with more room, and the other stays empty, so in a wide column this looks best near
+        /// the edge. If not even the words of one line fit there, all the text goes on below the shape. That would leave a gap in
+        /// the text beside something that's no taller than a line, so the rest of the paragraph is set around that.
+        ///
+        /// They hardly ever fill that room to the last letter. What they leave of it is at the ragged ends of the lines. Justified
+        /// lines have none, so those can keep further away from the shape than the ``Runaround/outset`` says.
+        case makeRoom
     }
 
     /// What text follows in a view that has text of its own, in place of a shape.
@@ -85,4 +96,6 @@ public struct Runaround: Hashable, Sendable {
 
     /// Whether text is set as if the shape weren't there, and its lines only slide out of the way of it afterwards.
     var slidesLines: Bool { behavior == .slideAside && !isInverted }
+    /// Whether text is set as if the shape weren't there, and only opens for it afterwards.
+    var opensText: Bool { behavior == .makeRoom && !isInverted }
 }

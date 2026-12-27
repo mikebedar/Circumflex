@@ -448,6 +448,9 @@ final class ParagraphMetrics {
         }
     }
 
+    /// The most that can hang outside the column on both sides of a line together, apart from hyphens that are added.
+    private(set) lazy var mostHang = (hangs.starts.max() ?? 0) + (hangs.ends.lazy.map(\.width).max() ?? 0)
+
     /// For each break, the hang of a line that starts with the word before it, and of one that ends with that word and where
     /// in the text that starts. If all of a word or a line would hang, none of it does. A mark of which only a part hangs, like
     /// a dash, does so by itself too.
@@ -557,10 +560,7 @@ final class ParagraphMetrics {
 
     /// Whether a character takes up no room, like what ends a line, a mark that says which way text runs, or a space that's only
     /// there so that a line can end.
-    func isInvisible(at offset: Int) -> Bool {
-        let character = characters[offset]
-        return character.isNewline || UnicodeScalar(character)?.properties.isDefaultIgnorableCodePoint ?? false
-    }
+    func isInvisible(at offset: Int) -> Bool { characters[offset].isInvisible }
 
     /// Whether a character runs the other way from the paragraph.
     func isReversed(at offset: Int) -> Bool { reversed.contains { $0.contains(offset) } }
@@ -708,11 +708,11 @@ struct HyphenPoint {
     let letters: CGFloat
 }
 
-private extension UInt16 {
-    static let tab: UInt16 = 0x09
-    static let softHyphen: UInt16 = 0xAD
-    static let hardSpace: UInt16 = 0xA0
-    static let lineSeparator: UInt16 = 0x2028
+extension UInt16 {
+    fileprivate static let tab: UInt16 = 0x09
+    fileprivate static let softHyphen: UInt16 = 0xAD
+    fileprivate static let hardSpace: UInt16 = 0xA0
+    fileprivate static let lineSeparator: UInt16 = 0x2028
 
     /// Whether it's a space that isn't measured at the end of a line. A tab is.
     var isSpace: Bool {
@@ -726,6 +726,8 @@ private extension UInt16 {
     var isWordSpace: Bool { self == 0x20 || self == Self.hardSpace }
 
     var isNewline: Bool { (0x0A...0x0D).contains(self) || self == 0x85 || self == 0x2028 || self == 0x2029 }
+
+    var isInvisible: Bool { isNewline || UnicodeScalar(self)?.properties.isDefaultIgnorableCodePoint ?? false }
 
     var isHyphen: Bool { self == 0x2D || self == 0x2010 || self == 0x2011 || self == 0x05BE }
 

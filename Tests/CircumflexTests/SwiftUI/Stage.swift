@@ -52,10 +52,10 @@ final class Stage {
         return nil
     }
 
-    /// What's on the screen, with a pixel to a point.
-    func photograph() -> Photograph {
+    /// What's on the screen, with a pixel to a point unless there should be more.
+    func photograph(scale: CGFloat = 1) -> Photograph {
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
+        format.scale = scale
         format.preferredRange = .standard
         let renderer = UIGraphicsImageRenderer(size: window.bounds.size, format: format)
         return Photograph(renderer.image { window.layer.render(in: $0.cgContext) })

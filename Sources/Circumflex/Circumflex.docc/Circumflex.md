@@ -8,7 +8,8 @@ Text on a phone comes in rectangles. Circumflex sets it the way a page layout pr
 can be any shape at all, and text follows it at the distance you choose. Text fills as many columns as you like, carries on in the
 next frame when one is full, and its lines are broken with the whole paragraph in view. When something moves, only the lines that
 it makes a difference to are set again, so the text keeps up with a finger. Or its lines stay as they are and slide aside
-(``Runaround/Behavior/slideAside``).
+(``Runaround/Behavior/slideAside``), or the text opens for what's coming and closes again behind it
+(``Runaround/Behavior/makeRoom``).
 
 There are three ways to use it:
 
@@ -28,6 +29,9 @@ let page = PageLayout(size: CGSize(width: 612, height: 792), items: [
     PageStory(id: "body", text: article, frames: ["article"], wrapping: .optimal),
 ])
 ```
+
+The [cookbook](https://github.com/mikebedar/Circumflex/blob/main/Docs/Cookbook.md) has a picture and a few lines of code for
+everything there is.
 
 ## Topics
 
@@ -59,6 +63,16 @@ let page = PageLayout(size: CGSize(width: 612, height: 792), items: [
 - ``ClippingPath``
 - ``UnitPath``
 - ``Edges``
+
+### Text that changes, and words you draw
+
+- ``TextFlow/animatesChanges(_:)``
+- ``LayoutCanvas/animatesChanges(_:)``
+- ``LayoutCanvasView/animatesChanges``
+- ``TextFlow/scalesText(_:)``
+- ``PageStory/scaling``
+- ``TextFlow/drawsWords(_:)``
+- ``WordFlow``
 
 ### Lines and how they break
 

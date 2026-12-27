@@ -5,7 +5,7 @@ import UIKit
 /// Keep one for as long as you're showing a page, and give it the page again whenever something changes. It remembers how
 /// the text was set, and only sets again what the change affects.
 public final class PageComposer {
-    private var composers: [PageStory.ID: StoryComposer] = [:]
+    private var composers: [PageStory.ID: TypeFitter] = [:]
     private var settings: [PageItem.ID: Setting] = [:]
     let contours = ContourCache()
 
@@ -13,7 +13,7 @@ public final class PageComposer {
 
     public func compose(_ page: PageLayout) -> PageFlow {
         var page = WorkingPage(page, contours)
-        var flows: [Int: StoryFlow] = [:], used: [PageStory.ID: StoryComposer] = [:], settings: [PageItem.ID: Setting] = [:]
+        var flows: [Int: StoryFlow] = [:], used: [PageStory.ID: TypeFitter] = [:], settings: [PageItem.ID: Setting] = [:]
         for chain in page.order {
             let (story, places) = page.chains[chain]
             let chained = places.map { place in
@@ -22,7 +22,7 @@ public final class PageComposer {
                 settings[item.id] = setting
                 return setting
             }
-            let composer = composers[story.id] ?? StoryComposer(), frames = chained.map(\.frame)
+            let composer = composers[story.id] ?? TypeFitter(), frames = chained.map(\.frame)
             used[story.id] = composer
             let flow = composer.compose(story, in: frames).slidAside(for: chained.map(\.passing), in: frames)
             flows[chain] = flow

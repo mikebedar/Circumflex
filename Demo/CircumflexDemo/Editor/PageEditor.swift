@@ -154,6 +154,7 @@ private struct PageOnPaper: View {
     var body: some View {
         LayoutCanvas(page: $document.page, selection: $document.selection, tool: document.tool)
             .guides(document.guides)
+            .animatesChanges(document.animatesChanges ? .smooth : nil)
             .onFlowChange { document.note($0) }
             .background { Paper(size: document.page.size, picture: document.paper) }
     }

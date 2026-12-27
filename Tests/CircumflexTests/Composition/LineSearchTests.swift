@@ -77,7 +77,8 @@ struct LineSearchTests {
     func limit(mode: TextWrapping.Mode) throws {
         let frame = PageItem.text(id: "a", frame: CGRect(x: 0, y: 0, width: 360, height: 3000)), contours = ContourCache()
         var reached = 0, found = 0
-        for (seed, outline) in [UnitPath.coast, .scatter, .rake, .spiral, .odd(3), .letters("&")].enumerated() {
+        let outlines = [UnitPath.coast, .scatter, .rake, .spiral, .odd(3), .letters("&"), .odd(1), .odd(5)]
+        for (seed, outline) in outlines.enumerated() {
             var chance = Chance(seed)
             let text = NSMutableAttributedString()
             for _ in 0..<300 {

@@ -24,8 +24,10 @@ import UIKit
         let looksTheSame = self.line?.looksLike(line) == true
         if !looksTheSame { reach = line.reach }
         self.line = line
-        let ink = CGRect(x: line.rect.minX - reach.beside, y: line.baseline - reach.above,
-                         width: line.rect.width + reach.beside * 2, height: reach.above + reach.below)
+        // TextKit has the box in the wrong place if text runs from right to left and ends in a tab. The words are where they are.
+        let box = line.words.map(line.rect.union) ?? line.rect
+        let ink = CGRect(x: box.minX - reach.beside, y: line.baseline - reach.above,
+                         width: box.width + reach.beside * 2, height: reach.above + reach.below)
         let part = near.reduce(CGRect.null) { $0.union($1.intersection(ink)) }
         guard !part.isEmpty else { return remove() }
         let sharpest = (Self.most / (part.width * part.height)).squareRoot()
@@ -35,8 +37,9 @@ import UIKit
         // Along the line, letters are placed more finely than that.
         let above = (reach.above * density).rounded(.up), below = (reach.below * density).rounded(.up)
         let beside = (reach.beside * density).rounded(.up), start = line.rect.minX * density
-        let size = CGSize(width: (line.rect.width * density).rounded(.up) + 1 + beside * 2, height: above + below)
-        let corner = CGPoint(x: start.rounded(.down) - beside, y: (line.baseline * density).rounded() - above)
+        let before = ((line.rect.minX - box.minX) * density).rounded(.up)
+        let size = CGSize(width: (box.width * density).rounded(.up) + 1 + beside * 2, height: above + below)
+        let corner = CGPoint(x: start.rounded(.down) - before - beside, y: (line.baseline * density).rounded() - above)
         let origin = CGPoint(x: start - corner.x, y: above)
         // Even a tiny step can take a letter to the next part of a pixel that it can start at, so only rounding errors don't count.
         let hasSlid = max(abs(origin.x - self.origin.x), abs(origin.y - self.origin.y)) > 0.000001
@@ -56,12 +59,9 @@ import UIKit
                 layer.line = line
                 layer.position = CGPoint(x: (corner.x + x) / density, y: (corner.y + y) / density)
                 guard mustDraw || known == nil else { continue }
-                layer.origin = CGPoint(x: (self.origin.x - x) / density, y: (self.origin.y - y) / density)
-                layer.bounds.size = CGSize(width: min(Self.side, size.width - x) / density,
-                                           height: min(Self.side, size.height - y) / density)
-                layer.contentsScale = density
-                layer.traits = traits
-                layer.setNeedsDisplay()
+                layer.show(line, from: CGPoint(x: (self.origin.x - x) / density, y: (self.origin.y - y) / density),
+                           size: CGSize(width: min(Self.side, size.width - x) / density,
+                                        height: min(Self.side, size.height - y) / density), density: density, traits: traits)
                 guard known == nil else { continue }
                 frame.addSublayer(layer)
                 pieces[piece] = layer
@@ -77,10 +77,7 @@ import UIKit
 
     /// Draws the line again in the colors it has now.
     func draw(with traits: UITraitCollection) {
-        for layer in pieces.values {
-            layer.traits = traits
-            layer.setNeedsDisplay()
-        }
+        for layer in pieces.values { layer.draw(with: traits) }
     }
 
     func remove() {
@@ -92,10 +89,12 @@ import UIKit
 /// A piece of a line of text.
 final class LineLayer: CALayer {
     fileprivate(set) var line: LineFlow?
+    /// The parts of the line that are drawn, if that isn't all of it.
+    private var parts: [CGRect]?
     /// Whether it's light or dark, what the tint is, and anything else that colors depend on.
-    fileprivate var traits = UITraitCollection()
+    private var traits = UITraitCollection()
     /// Where the line starts, on its baseline, in the layer.
-    fileprivate var origin = CGPoint.zero
+    private var origin = CGPoint.zero
 
     override init() {
         super.init()
@@ -109,11 +108,31 @@ final class LineLayer: CALayer {
 
     override func action(forKey event: String) -> (any CAAction)? { nil }
 
+    /// Has a line drawn, or only some parts of it.
+    ///
+    /// - Parameters:
+    ///   - origin: Where it starts, on its baseline, in the layer.
+    ///   - density: How many pixels there are to a point.
+    func show(_ line: LineFlow, _ parts: [CGRect]? = nil, from origin: CGPoint, size: CGSize, density: CGFloat,
+              traits: UITraitCollection) {
+        (self.line, self.parts, self.origin, contentsScale) = (line, parts, origin, density)
+        bounds.size = size
+        draw(with: traits)
+    }
+
+    /// Draws it again in the colors it has now.
+    func draw(with traits: UITraitCollection) {
+        self.traits = traits
+        setNeedsDisplay()
+    }
+
     override func draw(in context: CGContext) {
         guard let line else { return }
         context.translateBy(x: origin.x - line.rect.minX, y: origin.y - line.baseline)
         UIGraphicsPushContext(context)
-        traits.performAsCurrent { line.draw(in: context) }
+        traits.performAsCurrent {
+            if let parts { line.draw(parts, in: context) } else { line.draw(in: context) }
+        }
         UIGraphicsPopContext()
     }
 }
@@ -123,7 +142,7 @@ extension LineFlow {
     var canBeShown: Bool { rect.canBeShown && abs(baseline) < 1e9 }
 
     /// Whether the line looks the same as another, wherever they are.
-    fileprivate func looksLike(_ other: LineFlow) -> Bool {
+    func looksLike(_ other: LineFlow) -> Bool {
         guard squeeze == other.squeeze else { return false }
         if fragment === other.fragment { return true }
         // A column can get wider in many tiny steps, and they add up. So only rounding errors don't count here either.
@@ -137,9 +156,24 @@ extension LineFlow {
     ///
     /// It isn't always inside the line's box, as punctuation hangs, and lines can be set closer together than what's on them is
     /// tall.
-    fileprivate var reach: (above: CGFloat, below: CGFloat, beside: CGFloat) {
+    var reach: (above: CGFloat, below: CGFloat, beside: CGFloat) {
         let ink = fragment.attributedString.reach(in: fragment.characterRange)
         return (max(ink.above, baseline - rect.minY), max(ink.below, rect.maxY - baseline), ink.beside)
+    }
+}
+
+extension FrameFlow {
+    /// How far there may be ink above and below the boxes of its lines.
+    var overhang: CGFloat {
+        var paragraph: NSTextLayoutFragment?, reach: (above: CGFloat, below: CGFloat, beside: CGFloat) = (0, 0, 0)
+        return lines.map { line in
+            // All the lines of a paragraph are taken to be like the one of them that has the most.
+            if line.layout !== paragraph {
+                let text = line.fragment.attributedString
+                (paragraph, reach) = (line.layout, text.reach(in: NSRange(location: 0, length: text.length)))
+            }
+            return max(reach.above - line.baseline + line.rect.minY, reach.below - line.rect.maxY + line.baseline)
+        }.max() ?? 0
     }
 }
 

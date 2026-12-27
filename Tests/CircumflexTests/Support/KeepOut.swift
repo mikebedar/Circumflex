@@ -29,7 +29,7 @@ final class KeepOut {
     private let makeOther: () -> KeepOut?
     private var areas: [[ClosedRange<CGFloat>]: [ClosedRange<CGFloat>]] = [:]
     private var tops: [CGFloat: CGFloat] = [:]
-    private var leans: [CGFloat: CGFloat] = [:]
+    private var leans: [CGFloat: [CGFloat]] = [:]
 
     /// `nil` when it makes no difference to the frame, because the item has no runaround or no size, or there's nothing inside its
     /// outline. That comes for both bounds, and doesn't depend on where the item is.
@@ -102,7 +102,7 @@ final class KeepOut {
     /// `across` is the width of a column, and `head` and `foot` are the ends of it. It's all in the coordinates of the frame.
     func blocked(_ band: ClosedRange<CGFloat>, across column: ClosedRange<CGFloat>, head: CGFloat,
                  foot: CGFloat) -> [ClosedRange<CGFloat>] {
-        if runaround.behavior != .beside, !runaround.isInverted {
+        if [.jumpOver, .jumpToNextColumn].contains(runaround.behavior), !runaround.isInverted {
             let top = top(across: column, head: head, foot: foot)
             guard top < .infinity else { return [] }
             // The text could stop above all of the item, or only above what's in its own column.
@@ -112,11 +112,12 @@ final class KeepOut {
         }
         let spans = area(in: band, across: column)
         guard !runaround.isInverted, let first = spans.first, let last = spans.last else { return spans }
-        guard runaround.behavior == .beside else { return [column] }
-        var side = runaround.side
+        guard ![.jumpOver, .jumpToNextColumn].contains(runaround.behavior) else { return [column] }
+        var side = runaround.behavior == .makeRoom && runaround.side == .both ? .largest : runaround.side
         if side == .largest {
-            let leans = [self, other].compactMap { $0?.lean(across: column, head: head, foot: foot) }
-            // When there's as good as no difference, or it depends on what isn't written down, it could be either side.
+            let leans = [self, other].flatMap { $0?.leans(across: column, head: head, foot: foot) ?? [] }
+            // When there's as good as no difference, or it depends on what isn't written down, like how closely that's measured, it
+            // could be either side.
             guard let low = leans.min(), let high = leans.max(), low > 1.5 || high < -1.5 else {
                 return bound == .most ? [column] : spans
             }
@@ -158,18 +159,22 @@ final class KeepOut {
         return area
     }
 
-    /// How much more room there is on the left of the item than on the right, on average down as much of it as is in a column.
-    private func lean(across column: ClosedRange<CGFloat>, head: CGFloat, foot: CGFloat) -> CGFloat {
+    /// How much more room there is on the left of the item than on the right, on average down as much of it as is in a column. It's
+    /// measured in tall steps and in short ones.
+    private func leans(across column: ClosedRange<CGFloat>, head: CGFloat, foot: CGFloat) -> [CGFloat] {
         if let known = leans[column.lowerBound] { return known }
-        let top = max(head, reach.minY), depth = max(0, min(foot, reach.maxY) - top) / 64
-        let differences = (0..<64).compactMap { step -> CGFloat? in
-            let y = top + CGFloat(step) * depth, spans = area(in: y...(y + depth), across: column)
-            guard let first = spans.first, let last = spans.last else { return nil }
-            return (first.lowerBound - column.lowerBound) - (column.upperBound - last.upperBound)
+        let top = max(head, reach.minY), depth = max(0, min(foot, reach.maxY) - top)
+        let leans = [32, 64].map { count -> CGFloat in
+            let differences = (0..<count).compactMap { step -> CGFloat? in
+                let y = top + CGFloat(step) / CGFloat(count) * depth
+                let spans = area(in: y...(y + depth / CGFloat(count)), across: column)
+                guard let first = spans.first, let last = spans.last else { return nil }
+                return (first.lowerBound - column.lowerBound) - (column.upperBound - last.upperBound)
+            }
+            return differences.isEmpty ? 0 : differences.reduce(0, +) / CGFloat(differences.count)
         }
-        let lean = differences.isEmpty ? 0 : differences.reduce(0, +) / CGFloat(differences.count)
-        leans[column.lowerBound] = lean
-        return lean
+        self.leans[column.lowerBound] = leans
+        return leans
     }
 
     /// The highest place in a column that the item reaches, or infinity if it's nowhere in it. An item that's above the column
@@ -188,6 +193,24 @@ final class KeepOut {
     }
 
     private func isSolid(at point: CGPoint) -> Bool { outline.contains(point.applying(fromFrame)) }
+
+    /// From how far up to how far down it reaches in a column, or `nil` if it doesn't come into it.
+    func extent(in column: CGRect) -> ClosedRange<CGFloat>? {
+        let across = column.minX...column.maxX, top = max(column.minY, reach.minY), bottom = reach.maxY
+        guard top < bottom, !area(in: top...bottom, across: across).isEmpty else { return nil }
+        /// The place between two others where it stops being true that it's in some band.
+        func end(from start: CGFloat, to end: CGFloat, _ isIn: (CGFloat) -> Bool) -> CGFloat {
+            var (near, far) = (start, end)
+            while abs(far - near) > 0.01 {
+                let middle = (near + far) / 2
+                if isIn(middle) { near = middle } else { far = middle }
+            }
+            return far
+        }
+        let foot = end(from: top, to: bottom) { !area(in: $0...bottom, across: across).isEmpty }
+        let head = end(from: bottom, to: top) { !area(in: top...$0, across: across).isEmpty }
+        return min(head, foot)...foot
+    }
 
     /// An edge of an outline, swept by the outset.
     private struct Piece {

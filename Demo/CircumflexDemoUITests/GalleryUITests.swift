@@ -1,6 +1,6 @@
 import XCTest
 
-/// Opens the finished pages, and checks that they're all there.
+/// Opens the finished pages, and those with moving text, and checks that they're all there.
 @MainActor
 final class GalleryUITests: XCTestCase {
     private let app = XCUIApplication()
@@ -15,6 +15,10 @@ final class GalleryUITests: XCTestCase {
     func testWeChooseToGoToTheMoon() { check("moon", item: "moon") }
     func testDownTheRabbitHole() { check("alice", item: "watch") }
     func testTheParisCourant() { check("courant", item: "balloon") }
+    func testTheSpectacles() { check("room", item: "glasses") }
+    func testTheTelegram() { check("changes", item: "cable") }
+    func testHowDoILoveThee() { check("scaling", item: "heart") }
+    func testTheOwlAndThePussyCat() { check("words", item: "read") }
 
     /// The carp swims by itself, and stops when it's taken hold of.
     func testTheCarpSwimsUntilItIsTouched() {

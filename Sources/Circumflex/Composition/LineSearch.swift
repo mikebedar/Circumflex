@@ -102,9 +102,9 @@ struct LineSearch {
         self.cursor = cursor
         start = line
         metrics = planner.metrics
-        stop = metrics.stop(after: line.offset)
+        stop = planner.stop(after: line.offset)
         isBalancing = planner.wrapping.mode == .balanced
-        costs = LineCosts(planner, balancing: isBalancing ? rows.lazy.compactMap(\.gaps.first?.measure.width).max() : nil)
+        costs = LineCosts(planner, balancing: isBalancing ? rows : nil, from: line)
         // It can be worth taking a line more than the text needs, to avoid something ugly.
         limit = rows.count + (isBalancing ? 0 : 1)
         self.looks = 400 + 4 * looks
@@ -216,21 +216,23 @@ struct LineSearch {
         }
     }
 
-    /// Ends the line that starts at a place, and says whether that costs less than the best way so far.
+    /// Ends the line that starts at a place, and says whether that or a shorter one can cost less than the best way so far.
     private mutating func add(_ end: LineEnd, to start: Place, at index: Int, in number: Int, of row: Row) -> Bool {
         let gap = row.gaps[number]
         var place = Place(line: metrics.line(after: end), cost: start.cost, previous: Int32(index), lastRow: start.row,
                           gap: Int32(number), row: start.row, head: start.head)
         if case .word(stop) = end {
             guard !isBalancing || self.number == limit - 1, height(of: place, on: row) != nil else { return true }
-            place.cost += costs.lastLine(start.line, to: end, in: gap, afterHyphen: start.hyphens > 0)
+            // If the paragraph goes on after it, it's a line like any other.
+            place.cost += stop < metrics.stop(after: start.line.offset) ? costs.line(start.line, to: end, in: gap).cost
+                : costs.lastLine(start.line, to: end, in: gap, afterHyphen: start.hyphens > 0)
             if isBalancing { place.cost += row.gaps[(number + 1)...].reduce(0) { $0 + costs.empty($1) } }
             if place.cost < least { (last, least) = (place, place.cost) }
             return true
         }
         let (cost, looseness) = costs.line(start.line, to: end, in: gap)
         place.cost += cost
-        guard place.cost < least else { return false }
+        guard place.cost < least else { return place.cost < least + costs.leeway }
         place.looseness = Int8(looseness)
         if start.looseness >= 0 { place.cost += costs.contrast(looseness, after: Int(start.looseness)) }
         if metrics.endsInHyphen(end) {

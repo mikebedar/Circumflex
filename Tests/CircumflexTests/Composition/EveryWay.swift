@@ -31,7 +31,7 @@ struct EveryWay {
         var filling = LineFilling(planner, from: line, at: cursor), finder = RowFinder(planner, from: cursor.y)
         _ = filling.fill(on: &finder)
         isBalancing = planner.wrapping.mode == .balanced
-        costs = LineCosts(planner, balancing: isBalancing ? filling.rows.map(\.gaps[0].measure.width).max() : nil)
+        costs = LineCosts(planner, balancing: isBalancing ? filling.rows : nil, from: line)
         limit = filling.rows.count + (isBalancing ? 0 : 1)
         goOn(Way(line: line), at: cursor, rows: 0)
     }

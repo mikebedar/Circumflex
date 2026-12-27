@@ -1,5 +1,10 @@
 import UIKit
 
+extension UIFont {
+    /// What TextKit sets text in that doesn't say which font it's in.
+    static var ofTextWithoutOne: UIFont { UIFont(name: "Helvetica", size: 12) ?? .systemFont(ofSize: 12) }
+}
+
 /// How tall a line of a paragraph is, which depends on what's on it.
 ///
 /// These are TextKit's rules on iOS 27. Before that it gets lines wrong that have more than one size on them.
@@ -26,7 +31,7 @@ struct LineHeights {
         var runs: [Run] = []
         text.enumerateAttributes(in: NSRange(location: 0, length: text.length)) { attributes, range, _ in
             // A line is as tall as the fonts that were asked for, not the ones that stand in for missing characters.
-            let font = attributes[.font] as? UIFont ?? UIFont(name: "Helvetica", size: 12) ?? .systemFont(ofSize: 12)
+            let font = attributes[.font] as? UIFont ?? .ofTextWithoutOne
             let raised = attributes[.baselineOffset] as? CGFloat ?? 0, range = range.location..<NSMaxRange(range)
             let run = Run(range: range, ascent: font.ascender + raised, descent: -font.descender - raised, leading: font.leading)
             guard attributes[.attachment] != nil else { return runs.append(run) }

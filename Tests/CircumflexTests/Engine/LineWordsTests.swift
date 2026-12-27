@@ -25,7 +25,8 @@ struct LineWordsTests {
             line.draw(in: context)
         }
         guard let ink = ink.bounds()?.offsetBy(dx: line.rect.minX - margin, dy: 0) else { return nil }
-        let string = text.string as NSString, blank = CharacterSet.whitespacesAndNewlines.union(.init(charactersIn: "\u{200B}"))
+        let string = text.string as NSString
+        let blank = CharacterSet.whitespacesAndNewlines.union(.init(charactersIn: "\u{200B}"..."\u{200F}")).union(["\u{2060}"])
         var start = line.range.location, end = NSMaxRange(line.range)
         func isBlank(_ offset: Int) -> Bool { UnicodeScalar(string.character(at: offset)).map(blank.contains) ?? false }
         while start < end, isBlank(start) { start += 1 }
@@ -105,7 +106,7 @@ struct LineWordsTests {
         }
     }
 
-    private static let odd: [(name: String, text: String, direction: NSWritingDirection)] = [
+    static let odd: [(name: String, text: String, direction: NSWritingDirection)] = [
         ("Leading spaces", "   Three spaces before this one\nand none before this\n\u{2003}and a wide one", .natural),
         ("Leading spaces before Hebrew", "   שלום עולם and\n   זה טקסט ארוך מספיק כדי לגלוש", .leftToRight),
         ("Leading tabs", "\tA tab before this\n\t\tand two before this", .natural),
@@ -132,6 +133,10 @@ struct LineWordsTests {
          .rightToLeft),
         ("Marks before English in Hebrew", "עולם \u{200E}English זה\n  \u{200E}Words ארוך מספיק\n\u{200E}Several כדי לגלוש \u{200E}two על",
          .rightToLeft),
+        ("Leading spaces after marks", "\u{2060} one word and\n\u{200E} another two or\n\u{200D}  three", .natural),
+        ("Leading spaces after marks and before Hebrew", "\u{2060} שלום עולם\n\u{200F} זה טקסט ארוך\n\u{200D}  מספיק", .natural),
+        ("Marks after spaces", "Four words and one \u{2060}\nand another two \u{200E}\nor three  \u{200D}\n", .natural),
+        ("Marks after spaces and Hebrew", "שלום עולם \u{2060}\nזה טקסט ארוך \u{200F}\nמספיק  \u{200D}\n", .natural),
         ("Joiners after Hebrew in English", "The שלום\u{200D} words עולם\u{2060} and זה טקסט\u{FEFF} another ארוך\u{200C} or two", .leftToRight),
     ]
 

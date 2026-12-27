@@ -93,6 +93,16 @@ struct Scene: CustomStringConvertible {
                     }
                 }
             }
+            if !runaround.isInverted, runaround.behavior == .beside {
+                // All of it that's in a column is above its foot there, and some of it comes down to that.
+                let foot = obstacle.foot(in: column), below = (foot ?? column.minY) + 0.001
+                if below < column.maxY, !obstacle.covered(from: below, to: column.maxY, in: column).isEmpty {
+                    problems.append("its foot is at \(foot.map { "\($0)" } ?? "no place") in \(column), and it's below that")
+                }
+                if let foot, obstacle.covered(from: foot - 0.1, to: foot + 0.001, in: column).isEmpty {
+                    problems.append("its foot is at \(foot) in \(column), and there's nothing of it there")
+                }
+            }
             if !runaround.isInverted, runaround.behavior != .beside {
                 let all = truth.region(at: column.minX, from: column.minY, to: column.maxY, in: column, .right)
                 for (top, bottom, spans) in lines {

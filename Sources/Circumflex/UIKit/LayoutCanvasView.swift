@@ -1,4 +1,4 @@
-import UIKit
+import SwiftUI
 
 /// A page you can see, and rearrange with your fingers.
 ///
@@ -62,6 +62,16 @@ public final class LayoutCanvasView: UIView {
     public var selection: PageItem.ID? { didSet { if selection != oldValue { setNeedsLayout() } } }
     public var tool = Tool.items { didSet { if tool != oldValue { startAfresh() } } }
     public var guides: Guides = [] { didSet { if guides != oldValue { setNeedsLayout() } } }
+    /// What words travel by when they end up somewhere else, or `nil` for text that changes at once.
+    ///
+    /// Words that are new fade in then, and those that are gone fade out, whether it's your app that has changed the page or
+    /// someone who's dragging something around on it. Lines keep up with what pushes them for as long as the same words are on
+    /// them. Frames and pictures are where the page says at once, and so is the text on a page that you ``open(_:)``.
+    ///
+    /// For people who have Reduce Motion turned on, nothing travels, and words fade in where they belong.
+    public var animatesChanges: Spring? { didSet { if animatesChanges != oldValue { setNeedsLayout() } } }
+    /// The time that they travel by, if it isn't the time of day.
+    var textTime: TimeInterval? { didSet { if textTime != oldValue { setNeedsLayout() } } }
     /// Whether touches change the page. When they don't, the view only shows it.
     public var isEditable = true { didSet { if isEditable != oldValue { startAfresh() } } }
 
@@ -139,7 +149,10 @@ public final class LayoutCanvasView: UIView {
         selection = nil
         steps.forget()
         steps = UndoSteps()
+        for case let view as TextFrameView in pageView.items { view.forgetChanges() }
         self.page = page
+        // Even if it's the same page, there's something to show in place of the words that were on their way.
+        setNeedsLayout()
     }
 
     public override var intrinsicContentSize: CGSize { Self.paper(page.size) }

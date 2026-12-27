@@ -14,10 +14,13 @@ struct GalleyStrip {
         let rect: CGRect
         /// What's in front of it.
         let obstacles: [Obstacle]
-        /// That, and what's next to it, which punctuation mustn't hang into.
+        /// That, and what's next to it, which punctuation mustn't hang into. What the text next to it opens for isn't one of
+        /// those: it makes no difference to the text in this column.
         let surroundings: [Obstacle]
         /// Where its head is on the strip.
         let top: CGFloat
+        /// How much of each line is left empty at either end.
+        var slack = LineSlots.Margins()
 
         var bottom: CGFloat { top + min(rect.height, GalleyStrip.pitch / 2) }
         /// As much again on either side. Nothing hangs further than that.
@@ -29,7 +32,7 @@ struct GalleyStrip {
         func frameY(_ y: CGFloat) -> CGFloat { y - top + rect.minY }
     }
 
-    let columns: [Column]
+    private(set) var columns: [Column]
 
     /// Every column has the same length of strip to itself, however tall it is, so that changing one doesn't move the rest.
     private static let pitch: CGFloat = 1_000_000
@@ -46,12 +49,20 @@ struct GalleyStrip {
                         $0.left < rect.maxX && $0.right > rect.minX && $0.top < rect.maxY && $0.bottom > rect.minY
                     }
                 }
-                columns.append(Column(frame: number, index: index, rect: rect, obstacles: obstacles(near: rect),
-                                      surroundings: obstacles(near: Column.vicinity(of: rect)),
+                let inside = obstacles(near: rect), around = obstacles(near: Column.vicinity(of: rect))
+                columns.append(Column(frame: number, index: index, rect: rect, obstacles: inside,
+                                      surroundings: around.filter { !$0.opensText || inside.contains($0) },
                                       top: CGFloat(columns.count) * Self.pitch))
             }
         }
         self.columns = columns
+    }
+
+    /// The same strip, with this much of each line in one of the columns left empty at either end.
+    func shorteningLines(by slack: LineSlots.Margins, in column: Int) -> GalleyStrip {
+        var strip = self
+        strip.columns[column].slack = slack
+        return strip
     }
 
     /// All of a line in one of the columns, as it is with nothing in the way. `nil` if its indents leave nothing of it.
@@ -135,14 +146,20 @@ struct GalleyStrip {
             blocked += spans
             narrowest = max(narrowest, obstacle.minimumTextWidth)
         }
-        return indents.applied(to: blocked.gaps(in: line), least: max(narrowest, Self.tolerance))
+        var parts = blocked.gaps(in: line), slack = column.slack
+        if slack.left > 0, slack.right > 0 {
+            // It's centered text that has some at both ends, and that stays in the middle of each part.
+            parts = parts.map { Span($0.start + slack.left, $0.end - slack.right) }
+            slack = .init()
+        }
+        return indents.applied(to: parts, least: max(narrowest, Self.tolerance), and: slack)
     }
 
     /// How far it's clear on either side of a line's measure.
     private func margins(of column: Column, beside measure: Span, at y: CGFloat, height: CGFloat) -> LineSlots.Margins {
         let top = column.frameY(y), vicinity = column.vicinity
         var margins = LineSlots.Margins(left: measure.start - vicinity.minX, right: vicinity.maxX - measure.end)
-        for obstacle in column.surroundings {
+        for obstacle in column.surroundings where !obstacle.opensText {
             for span in obstacle.covered(from: top + Self.tolerance, to: top + height - Self.tolerance, in: vicinity) {
                 if span.start < measure.start { margins.left = min(margins.left, max(0, measure.start - span.end)) }
                 if span.end > measure.end { margins.right = min(margins.right, max(0, span.start - measure.end)) }
@@ -219,9 +236,10 @@ struct LineIndents: Equatable {
         return isRightToLeft ? Span(column.end - tail, column.end) : Span(column.start, column.start + tail)
     }
 
-    /// The free parts of a line, less its indents, and without any that are then narrower than `least`.
-    func applied(to parts: [Span], least: CGFloat) -> [Span] {
-        let near = max(0, head), far = max(0, -tail), (left, right) = isRightToLeft ? (far, near) : (near, far)
+    /// The free parts of a line, less its indents and some more at either end, and without any that are then narrower than `least`.
+    func applied(to parts: [Span], least: CGFloat, and more: LineSlots.Margins = .init()) -> [Span] {
+        let near = max(0, head), far = max(0, -tail)
+        let left = (isRightToLeft ? far : near) + more.left, right = (isRightToLeft ? near : far) + more.right
         var parts = parts.filter { $0.width >= least }
         while let first = parts.first {
             if first.width >= left + least { parts[0].start += left; break }

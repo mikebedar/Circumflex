@@ -65,6 +65,43 @@ struct WrappingAcceptance {
                 "\(even) against \(uneven), and \(possible) at best, in \(compared) headlines")
     }
 
+    /// A comma hardly shows at the end of a line, so lines are compared without it.
+    @Test("Balanced lines are as even as they could possibly be in a wide column too, wherever there are commas")
+    func commas() {
+        var compared = 0
+        for seed in 0..<40 {
+            let plain = Copy([.init(.headline, 6 + seed % 9, seed: UInt64(seed))]).text
+            let style = plain.attributes(at: 0, effectiveRange: nil)
+            let words = plain.string.split { !$0.isLetter }.enumerated().map { ($0 * 5 + seed) % 3 == 0 ? $1 + "," : String($1) }
+            func width(_ words: ArraySlice<String>, withoutComma: Bool = false) -> CGFloat {
+                let line = words.joined(separator: " "), isShorter = withoutComma && line.hasSuffix(",")
+                return NSAttributedString(string: isShorter ? String(line.dropLast()) : line, attributes: style).size().width
+            }
+            func spread(_ lines: [ArraySlice<String>]) -> CGFloat {
+                let widths = lines.map { width($0, withoutComma: true) }, average = widths.reduce(0, +) / CGFloat(widths.count)
+                return (widths.reduce(0) { $0 + ($1 - average) * ($1 - average) } / CGFloat(widths.count)).squareRoot()
+            }
+            func ways(from start: Int, _ count: Int, in column: CGFloat) -> [[ArraySlice<String>]] {
+                guard count > 1 else { return width(words[start...]) < column ? [[words[start...]]] : [] }
+                return (start + 1..<max(start + 1, words.count - count + 2)).filter { width(words[start..<$0]) < column }
+                    .flatMap { end in ways(from: end, count - 1, in: column).map { [words[start..<end]] + $0 } }
+            }
+            let text = NSAttributedString(string: words.joined(separator: " "), attributes: style)
+            for column in [300, 450, 600, 750] as [CGFloat] {
+                let lines = Self.lines(text, width: column, .balanced)
+                guard lines.count > 1, let best = ways(from: 0, lines.count, in: column).map(spread).min() else { continue }
+                var start = 0
+                let mine = spread(lines.map { line in
+                    defer { start += line.text.split(separator: " ").count }
+                    return words[start..<start + line.text.split(separator: " ").count]
+                })
+                #expect(mine < best + 0.5, "\(lines.map(\.text)), \(column) wide, is \(mine) apart, and \(best) is possible")
+                compared += 1
+            }
+        }
+        #expect(compared > 60, "\(compared)")
+    }
+
     @Test("A long paragraph can be balanced too, so that its last line is as long as the rest",
           arguments: [NSTextAlignment.left, .center])
     func balancedParagraph(alignment: NSTextAlignment) {

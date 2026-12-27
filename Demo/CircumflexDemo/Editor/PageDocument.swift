@@ -15,6 +15,8 @@ final class PageDocument {
     /// What moves on the page by itself, if anything does.
     let motion: Motion?
     var isMoving = false
+    /// Whether words travel to their new places when something changes.
+    let animatesChanges: Bool
     /// How many words of each story there's no room for. Stories that fit aren't in it.
     private(set) var oversetWords: [PageStory.ID: Int] = [:]
 
@@ -25,11 +27,13 @@ final class PageDocument {
     /// Whether what's being changed continuously can be undone yet.
     @ObservationIgnored private var isNoted = false
 
-    init(_ page: PageLayout, guides: LayoutCanvasView.Guides, paper: UIImage? = nil, motion: Motion? = nil) {
+    init(_ page: PageLayout, guides: LayoutCanvasView.Guides, paper: UIImage? = nil, motion: Motion? = nil,
+         animatesChanges: Bool = false) {
         self.page = page
         self.guides = guides
         self.paper = paper
         self.motion = motion
+        self.animatesChanges = animatesChanges
     }
 
     /// The page, for controls other than the canvas. What's changed through this can be undone.

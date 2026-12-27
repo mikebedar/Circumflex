@@ -66,6 +66,14 @@ struct ProofreaderTests {
             page.stories[0].wrapping.spreadsLetters = false
             found = kinds(stretched, on: page)
         case .overset: found = kinds(flow.with(overset: true) { $0[1] = Array($0[1].dropLast(2)) })
+        case .setAgain:
+            // Set around the picture as if the text had known of it from the start, which isn't the same as opening for it.
+            var page = Self.page
+            page["picture"]?.runaround?.side = .left
+            let around = PageComposer().compose(page)
+            page["picture"]?.runaround?.behavior = .makeRoom
+            #expect(kinds(PageComposer().compose(page), on: page) == [])
+            found = kinds(around, on: page)
         }
         #expect(found.contains(kind), "it only found \(found.map(\.rawValue).sorted())")
     }
