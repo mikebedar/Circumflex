@@ -13,47 +13,52 @@ import SwiftUI
     static let sea = Color(red: 0.24, green: 0.39, blue: 0.40)
     static let night = Color(red: 0.13, green: 0.22, blue: 0.23)
 
-    static let title = Font.custom("Baskerville", size: 26)
-    static let caption = Font.custom("Baskerville-Italic", size: 13)
-
-    /// Text in Baskerville, upright or italic.
-    static func text(_ words: String, size: CGFloat = 13, leading: CGFloat? = nil, italic: Bool = false,
-                     alignment: NSTextAlignment = .natural, color: Color = ink, indent: CGFloat = 0,
-                     spacing: CGFloat = 0) -> AttributedString {
-        let whole = NSMutableAttributedString(), paragraphs = words.split(separator: "\n", omittingEmptySubsequences: false)
-        for (index, paragraph) in paragraphs.enumerated() {
-            let style = NSMutableParagraphStyle()
-            style.alignment = alignment
-            style.firstLineHeadIndent = index == 0 ? 0 : indent
-            style.minimumLineHeight = leading ?? size * 1.3
-            style.maximumLineHeight = style.minimumLineHeight
-            style.paragraphSpacing = spacing
-            whole.append(NSAttributedString(string: paragraph + (index == paragraphs.count - 1 ? "" : "\n"), attributes: [
-                .font: UIFont(name: italic ? "Baskerville-Italic" : "Baskerville", size: size)!,
-                .foregroundColor: UIColor(color), .paragraphStyle: style,
-            ]))
-        }
-        return AttributedString(whole)
+    /// Text in Baskerville that isn't justified.
+    static func text(_ words: String, size: CGFloat = 16, italic: Bool = false, alignment: NSTextAlignment = .natural,
+                     color: Color? = nil, lineSpacing: CGFloat = 3, spacing: CGFloat = 0) -> AttributedString {
+        let style = NSMutableParagraphStyle()
+        (style.alignment, style.lineSpacing, style.paragraphSpacing) = (alignment, lineSpacing, spacing)
+        var text = AttributedString(words)
+        text.uiKit.font = UIFont(name: italic ? "Baskerville-Italic" : "Baskerville", size: size)
+        text.foregroundColor = color
+        text.mergeAttributes(AttributeContainer([.paragraphStyle: style]))
+        return text
     }
 }
 
 // MARK: - Text
 
 extension Cookbook {
-    /// From "Walden", by Henry David Thoreau, 1854.
-    static let story = text(walden, leading: 17, alignment: .justified, indent: 13)
-    static let opening = text("Time is but" + stream, leading: 17, alignment: .justified)
-    static let inItalics = text("Time is but" + stream, leading: 17, italic: true, alignment: .justified, color: clay)
-    static let withoutItsFirstLetter = text("ime is but" + stream, leading: 17, alignment: .justified)
-    static let chapter = text("Where I Lived, and What I Lived For", size: 26, leading: 32)
+    /// From "Walden", by Henry David Thoreau, 1854. Its first paragraph isn't indented, as in a book.
+    static let story = bookText(walden[0] + "\n") + bookText(walden[1] + "\n" + walden[2], indent: 16)
+    static let shortStory = bookText(walden[2])
+    /// Two paragraphs that are a good deal shorter.
+    static let first = String(walden[0].prefix { $0 != "." } + ".")
+    static let second = String(walden[1].split(separator: ";")[0] + ".")
 
-    static let quotation = text("Our life is frittered away by detail.", size: 30, leading: 35, italic: true, alignment: .center,
-                                color: clay)
+    /// Larger, and its lines have no way of their own to break.
+    static let paragraph: AttributedString = {
+        var text = bookText(walden[2])
+        text.uiKit.font = UIFont(name: "Baskerville", size: 20)
+        text.textWrapping = nil
+        return text
+    }()
+
+    /// The last passage in italics, for a story beside the first.
+    static let secondStory: AttributedString = {
+        var text = bookText(walden[2])
+        text.uiKit.font = UIFont(name: "Baskerville-Italic", size: 16)
+        text.foregroundColor = clay
+        return text
+    }()
+
+    /// What's above it on a page.
+    static let title = text("Where I Lived, and What I Lived For", size: 30)
+
+    static let quotation = text("Our life is frittered away by detail.", size: 32, italic: true, alignment: .center, color: clay)
 
     /// The beginning of a poem by Emily Dickinson, published in 1890.
-    static let poem = text(sunrise, size: 14, leading: 21)
-    static let largePoem = text(sunrise, size: 19, leading: 29)
-    private static let sunrise = """
+    static let poem = text("""
         I’ll tell you how the sun rose,—
         A ribbon at a time.
         The steeples swam in amethyst,
@@ -63,15 +68,17 @@ extension Cookbook {
         The bobolinks begun.
         Then I said softly to myself,
         “That must have been the sun!”
-        """
+        """, lineSpacing: 6)
 
-    static let headline = text("The Montgolfier Brothers Send a Sheep, a Duck and a Rooster into the Sky", size: 24, leading: 28,
-                               spacing: 10)
+    static let headline = text("The Montgolfier Brothers Send a Sheep, a Duck and a Rooster into the Sky", size: 30, spacing: 6)
 
-    /// Text without a font or anything else of its own.
-    static let plain = """
-        Text without a font of its own takes the one around it. If somebody likes the text on their phone a good deal larger, \
-        this gets larger with it.
+    /// Advice as a language model writes it.
+    static let advice = """
+        ## Is it ripe?
+        Pears ripen **from the inside out**, so the belly tells you nothing.
+        - Press the neck, just below the stem.
+        - If it gives *a little*, it’s ready.
+        - If not, wait another day.
         """
 
     /// What an app might answer, first as much of it as there is after a moment, then all of it.
@@ -80,7 +87,7 @@ extension Cookbook {
         """
         Pears ripen from the inside out. Press the neck, just below the stem. If it gives a little, the pear is ready.
         """,
-    ].map { text($0, size: 18, leading: 27) }
+    ].map { text($0, size: 19, lineSpacing: 7) }
 
     /// What an app might say about a run, briefly or not.
     static let recaps = [
@@ -88,10 +95,9 @@ extension Cookbook {
         "Your longest run since May. You took the hills slowly, and made up for it along the river.",
         """
         Your longest run since May. You took the hills slowly, and made up for it along the river. The last two miles were the \
-        fastest of all, and even then your heart never hurried. That’s what all those quiet Sundays were for. Tomorrow is a \
-        good day to rest, or to go for a walk if the rain has stopped by then.
+        fastest of all, and even then your heart never hurried. That’s what all those quiet Sundays were for.
         """,
-    ].map { text($0, alignment: .center, color: paper) }
+    ].map { text($0, alignment: .center, color: .white) }
 
     /// The digits of π, all on one line.
     static let digits = text("""
@@ -102,33 +108,21 @@ extension Cookbook {
         1885752724891227938183011949129833673362440656643086021394946395224737190702179860943702770539217176293176752384674818\
         4676694051320005681271452635608277857713427577896091736371787214684409012249534301465495853710507922796892589235420199\
         5611212902196086403441815981362977477130996051870721134999999837297804995105973173281609631859502445945534690830264252
-        """, size: 12, leading: 14, alignment: .center)
+        """, size: 13, alignment: .center, lineSpacing: 0)
 
-    /// What's at the market. The more there is of something, the larger it's written.
-    static let harvest: AttributedString = {
-        let baskets: [(name: String, count: CGFloat)] = [
-            ("figs", 60), ("pears", 100), ("peas", 40), ("limes", 45), ("plums", 85), ("kale", 25), ("sloes", 30),
-            ("apples", 95), ("mint", 25), ("quinces", 60), ("beans", 35), ("leeks", 50), ("grapes", 80), ("walnuts", 45),
-            ("dill", 25), ("cherries", 70), ("onions", 40), ("chard", 30), ("pumpkins", 95), ("beets", 55), ("medlars", 35),
-            ("corn", 65), ("damsons", 45), ("sage", 25), ("melons", 90), ("almonds", 35), ("cress", 30), ("carrots", 60),
-            ("peaches", 85), ("garlic", 40), ("rosehips", 30), ("thyme", 25), ("apricots", 75), ("fennel", 45),
-            ("currants", 40), ("squash", 70), ("basil", 30), ("chestnuts", 60), ("parsnips", 35), ("olives", 55),
-            ("dates", 40), ("turnips", 50), ("hazelnuts", 35), ("nettles", 25), ("lemons", 65), ("rhubarb", 45),
-        ]
-        let colors = [clay, sea, night, ochre], style = NSMutableParagraphStyle()
-        (style.alignment, style.lineHeightMultiple) = (.center, 0.78)
-        var words = AttributedString()
-        for (index, basket) in baskets.enumerated() {
-            words += AttributedString(basket.name.uppercased() + " ", attributes: AttributeContainer([
-                .font: UIFont(name: "AvenirNextCondensed-Heavy", size: 8 + basket.count * 0.36)!,
-                .foregroundColor: UIColor(colors[index % colors.count]), .paragraphStyle: style,
-            ]))
-        }
-        return words
-    }()
+    /// How much there is of everything at the market.
+    static let harvest: [(name: String, amount: CGFloat)] = [
+        ("figs", 60), ("pears", 100), ("peas", 40), ("limes", 45), ("plums", 85), ("kale", 25), ("sloes", 30),
+        ("apples", 95), ("mint", 25), ("quinces", 60), ("beans", 35), ("leeks", 50), ("grapes", 80), ("walnuts", 45),
+        ("dill", 25), ("cherries", 70), ("onions", 40), ("chard", 30), ("pumpkins", 95), ("beets", 55), ("medlars", 35),
+        ("corn", 65), ("damsons", 45), ("sage", 25), ("melons", 90), ("almonds", 35), ("cress", 30), ("carrots", 60),
+        ("peaches", 85), ("garlic", 40), ("rosehips", 30), ("thyme", 25), ("apricots", 75), ("fennel", 45),
+        ("currants", 40), ("squash", 70), ("basil", 30), ("chestnuts", 60), ("parsnips", 35), ("olives", 55),
+        ("dates", 40), ("turnips", 50), ("hazelnuts", 35), ("nettles", 25), ("lemons", 65), ("rhubarb", 45),
+    ]
 
-    private static let stream = walden.components(separatedBy: "Time is but")[1]
-    private static let walden = """
+    private static let walden = [
+        """
         I went to the woods because I wished to live deliberately, to front only the essential facts of life, and see if I could \
         not learn what it had to teach, and not, when I came to die, discover that I had not lived. I did not wish to live what \
         was not life, living is so dear; nor did I wish to practise resignation, unless it was quite necessary. I wanted to live \
@@ -136,9 +130,13 @@ extension Cookbook {
         to cut a broad swath and shave close, to drive life into a corner, and reduce it to its lowest terms, and, if it proved \
         to be mean, why then to get the whole and genuine meanness of it, and publish its meanness to the world; or if it were \
         sublime, to know it by experience, and be able to give a true account of it in my next excursion.
+        """,
+        """
         Let us spend one day as deliberately as Nature, and not be thrown off the track by every nutshell and mosquito’s wing \
         that falls on the rails. Let us rise early and fast, or break fast, gently and without perturbation; let company come \
         and let company go, let the bells ring and the children cry, determined to make a day of it.
+        """,
+        """
         Time is but the stream I go a-fishing in. I drink at it; but while I drink I see the sandy bottom and detect how shallow \
         it is. Its thin current slides away, but eternity remains. I would drink deeper; fish in the sky, whose bottom is pebbly \
         with stars. I cannot count one. I know not the first letter of the alphabet. I have always been regretting that I was \
@@ -147,7 +145,8 @@ extension Cookbook {
         faculties concentrated in it. My instinct tells me that my head is an organ for burrowing, as some creatures use their \
         snout and fore-paws, and with it I would mine and burrow my way through these hills. I think that the richest vein is \
         somewhere hereabouts; so by the divining rod and thin rising vapors I judge; and here I will begin to mine.
-        """
+        """,
+    ]
 }
 
 // MARK: - Pictures
@@ -231,18 +230,5 @@ extension Cookbook {
             numbers = []
         }
         return path
-    }
-}
-
-/// Five points, the first one at the top.
-struct Star: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.addLines((0..<10).map { corner in
-                let angle = CGFloat(corner) / 10 * 2 * .pi - .pi / 2, reach = corner.isMultiple(of: 2) ? 0.5 : 0.24
-                return CGPoint(x: rect.midX + cos(angle) * reach * rect.width, y: rect.midY + sin(angle) * reach * rect.height)
-            })
-            path.closeSubpath()
-        }
     }
 }

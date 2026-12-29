@@ -95,7 +95,28 @@ private struct Ascent: View {
                 .offset(x: -120, y: isAloft ? -60 : 600)
                 .animation(.easeOut(duration: 8), value: isAloft)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .onAppear { isAloft = true }
+    }
+}
+
+/// The one with text that makes room.
+private struct Opening: View {
+    let story: AttributedString
+    let hills: UIImage
+    let isOpen: Bool
+
+    var body: some View {
+        TextFlow(story) {
+            TextFlowFrame()
+            Image(uiImage: hills)
+                .resizable()
+                .scaledToFill()
+                .frame(height: isOpen ? 110 : 0)
+                .clipped()
+                .textFlowsAround(outset: isOpen ? 12 : 0, behavior: .makeRoom)
+        }
+        .animation(.smooth, value: isOpen)
     }
 }
 
@@ -125,7 +146,7 @@ private struct ReadAloud: View {
     let spoken: Int
 
     var body: some View {
-        TextFlow(poem) { TextFlowFrame(columns: 2) }
+        TextFlow(poem) { TextFlowFrame() }
             .drawsWords { word, context in
                 context.opacity = word.index < spoken ? 1 : 0.3
                 word.draw(in: &context)
@@ -266,6 +287,11 @@ struct ReadmeTests {
         #expect(answer.inkedPixels() == written.inkedPixels() && answer.inkedPixels() > 0)
         let recap = await photograph(Recap(recap: few))
         #expect(recap.inkedPixels() > written.inkedPixels() * 4)
+        let plain = await photograph(TextFlow(many) { TextFlowFrame() })
+        let closed = await photograph(Opening(story: many, hills: Self.pear, isOpen: false))
+        let open = await photograph(Opening(story: many, hills: Self.pear, isOpen: true))
+        #expect(closed.inkedPixels() == plain.inkedPixels() && closed.red.allSatisfy(\.isEmpty))
+        #expect(open.inkedPixels() < plain.inkedPixels() && !open.red.allSatisfy(\.isEmpty))
         let silent = await photograph(ReadAloud(poem: many, spoken: 0)), all = await photograph(ReadAloud(poem: many, spoken: 600))
         let begun = await photograph(ReadAloud(poem: many, spoken: 20))
         #expect(0 < darkness(silent) && darkness(silent) < darkness(begun) && darkness(begun) < darkness(all))

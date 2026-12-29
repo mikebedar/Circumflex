@@ -27,11 +27,12 @@ struct PackageFile {
         return blocks
     }
 
-    /// Whether a block of code is somewhere in here, however far it's indented. In a document nothing is `static` or `private`,
-    /// and what it imports goes without saying here.
+    /// Whether a block of code is somewhere in here, however far it's indented. A document needn't say what's `static` or
+    /// `private`, and what it imports goes without saying here.
     func has(_ code: [Substring]) -> Bool {
-        let lines = lines.map { $0.replacing(#/^( *)(static|private) /#) { String($0.1) } }
-        let code = code.drop { $0.isEmpty || $0.hasPrefix("import ") }
+        func unmarked(_ line: Substring) -> String { String(line.replacing(#/^( *)(static|private) /#) { $0.1 }) }
+        let lines = lines.map(unmarked)
+        let code = code.drop { $0.isEmpty || $0.hasPrefix("import ") }.map { unmarked($0) }
         guard let first = code.first, code.count <= lines.count else { return false }
         return (0...lines.count - code.count).contains { start in
             guard lines[start].hasSuffix(first) else { return false }

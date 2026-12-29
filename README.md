@@ -72,18 +72,20 @@ you ask for.
 
 ## Cookbook
 
-The [cookbook](Docs/Cookbook.md) has forty recipes. Each has a picture and the few lines of code that drew it, and between them
-they have every option there is.
+The [cookbook](Docs/Cookbook.md) begins with [which type to use](Docs/Cookbook.md#which-type-to-use): a `TextFlow` for text that's
+part of your app, or a `PageLayout` for pages that people arrange, save and print. Then there's a recipe for everything, from
+[coloring some of the words](Docs/Cookbook.md#color-some-of-the-words) to
+[making a PDF](Docs/Cookbook.md#make-a-pdf-and-share-or-print-it), each with a picture and the code that drew it.
 
 <p align="center">
   <a href="Docs/Cookbook.md#run-text-around-a-picture"><img src="Docs/Images/Cookbook/picture.webp" width="32.4%" alt="A pear between two columns of text, whose lines follow its outline on both sides"></a>
-  <a href="Docs/Cookbook.md#let-text-go-on-in-another-frame"><img src="Docs/Images/Cookbook/frames.webp" width="32.4%" alt="A narrow column of text beside a picture with hills, and the text goes on in two columns below that"></a>
-  <a href="Docs/Cookbook.md#put-a-picture-in-a-corner-with-a-caption"><img src="Docs/Images/Cookbook/figure.webp" width="32.4%" alt="A picture with hills in the upper right corner of a text, and a line in italics under it"></a>
+  <a href="Docs/Cookbook.md#continue-in-another-frame"><img src="Docs/Images/Cookbook/frames.webp" width="32.4%" alt="A narrow column of text beside a picture with hills, and the text goes on in two columns below that"></a>
+  <a href="Docs/Cookbook.md#put-a-picture-with-a-caption-in-a-corner"><img src="Docs/Images/Cookbook/figure.webp" width="32.4%" alt="A picture with hills in the upper right corner of a text, and a line in italics under it"></a>
 </p>
 <p align="center">
-  <a href="Docs/Cookbook.md#cut-pictures-out"><img src="Docs/Images/Cookbook/cut-outs.webp" width="32.4%" alt="Two columns of text around four pictures: one in its rectangle, one cut out as an ellipse, a pear along its outline, and one as a star"></a>
-  <a href="Docs/Cookbook.md#turn-things"><img src="Docs/Images/Cookbook/turned.webp" width="32.4%" alt="A quote in red italics that rises to the right, across two columns of text that come up to its lines"></a>
-  <a href="Docs/Cookbook.md#put-text-on-a-picture"><img src="Docs/Images/Cookbook/cover.webp" width="32.4%" alt="A headline in the sky of a picture with hills and a large sun"></a>
+  <a href="Docs/Cookbook.md#clip-pictures-to-a-shape"><img src="Docs/Images/Cookbook/cut-outs.webp" width="32.4%" alt="Two columns of text around four pictures: one in its rectangle, one cut out as an ellipse, a pear along its outline, and one as a star"></a>
+  <a href="Docs/Cookbook.md#turn-a-quote"><img src="Docs/Images/Cookbook/turned.webp" width="32.4%" alt="A quote in red italics that rises to the right, across two columns of text that come up to its lines"></a>
+  <a href="Docs/Cookbook.md#put-text-on-top-of-a-picture"><img src="Docs/Images/Cookbook/cover.webp" width="32.4%" alt="A headline in the sky of a picture with hills and a large sun"></a>
 </p>
 
 ## Installation
@@ -146,11 +148,12 @@ other font a `UIFont`.
 A few things that are good to know:
 
 - **Height.** A frame takes the height it's offered. Where it isn't offered one, as in a `ScrollView` or a `List`, it's as tall
-  as its text needs, pictures included. Several frames like that share the text, and they're all as tall as each other. If you
-  give some of them a height, the others share the rest. Put the scroll view around the flow, not inside it.
-- **Lists.** On iOS 18 a `List` makes its rows a little taller than they ask to be, and the frame with them.
-  `fixedSize(horizontal: false, vertical: true)` on the flow keeps it as tall as its text. A `List` also doesn't notice when a
-  `LazyVGrid` in it would like to be another height, so have a `Grid` there.
+  as its text needs, pictures included. `fixedSize(horizontal: false, vertical: true)` on the flow makes it that tall anywhere.
+  Several frames like that share the text, and they're all as tall as each other. If you give some of them a height, the others
+  share the rest. Put the scroll view around the flow, not inside it.
+- **Lists.** On iOS 18 a `List` makes its rows a little taller than they ask to be, and the frame with them. The same `fixedSize`
+  keeps it as tall as its text. A `List` also doesn't notice when a `LazyVGrid` in it would like to be another height, so have a
+  `Grid` there.
 - **Chains.** Text fills the frames in the order they're written in, or the way you number them with `order`. They all have to be
   there: text skips those that a `LazyVStack`, a `List` or a `TabView` with pages hasn't loaded.
 - **Column widths.** The columns of a frame are all equally wide. For a narrow one beside a wide one, give each a frame of its
@@ -229,6 +232,7 @@ struct Ascent: View {
                 .offset(x: -120, y: isAloft ? -60 : 600)
                 .animation(.easeOut(duration: 8), value: isAloft)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .onAppear { isAloft = true }
     }
 }
@@ -308,11 +312,11 @@ Your app can draw the words itself, one after another. They stay where they are 
 them as it would have:
 
 <p align="center">
-  <img src="Docs/Images/Cookbook/read-aloud.webp" width="100%" alt="A poem in two columns. The words up to the middle of the third line are black, and all the others are gray.">
+  <img src="Docs/Images/Cookbook/read-aloud.webp" width="100%" alt="The same poem three times. More and more of its words are black, and all the others are gray.">
 </p>
 
 ```swift
-TextFlow(poem) { TextFlowFrame(columns: 2) }
+TextFlow(poem) { TextFlowFrame() }
     .drawsWords { word, context in
         context.opacity = word.index < spoken ? 1 : 0.3
         word.draw(in: &context)
@@ -465,7 +469,7 @@ let rest = flow[story: "body"]?.oversetText     // what didn't fit
 ```
 
 A story doesn't go on from one `PageLayout` to another by itself. You can give what didn't fit to a story on the next one, and
-the cookbook [shows how](Docs/Cookbook.md#continue-on-another-page). Or make the whole document one tall page, with the sheets
+the cookbook [shows how](Docs/Cookbook.md#split-a-long-text-into-pages). Or make the whole document one tall page, with the sheets
 one under another, and text can move between them as people edit it. To print a page like that, draw it once for every sheet,
 each time from a sheet further down. Only what's on that sheet goes into the PDF:
 
